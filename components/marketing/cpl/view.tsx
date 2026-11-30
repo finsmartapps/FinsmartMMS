@@ -1,0 +1,297 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
+import { PageHero, Panel } from '@/components/marketing/ui/panel'
+import { BadgeDollarSign, Gauge, Layers, CalendarDays, Wallet, Lightbulb, BookOpen, Target } from 'lucide-react'
+import { summarize, monthly, eventRows, MONTH_KEYS, fmtUSD, fmtNum, type CplLead } from '@/lib/cpl/calc'
+import { BUDGET_ROWS } from '@/lib/cpl/budget-data'
+
+const monthLabel = (k: string) => new Date(k + '-01T00:00:00').toLocaleDateString('en-US', { month: 'short', year: '2-digit' })
+
+function Kpi({ label, value, sub, tone = 'slate' }: { label: string; value: string; sub?: string; tone?: 'slate' | 'indigo' | 'emerald' | 'rose' | 'amber' }) {
+  const bar = { slate: 'bg-slate-300', indigo: 'bg-indigo-500', emerald: 'bg-emerald-500', rose: 'bg-rose-500', amber: 'bg-amber-500' }[tone]
+  return (
+    <div className="relative bg-white rounded-2xl ring-1 ring-slate-200/70 shadow-sm p-4 overflow-hidden">
+      <span className={`absolute left-0 top-0 bottom-0 w-1 ${bar}`} />
+      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{label}</p>
+      <p className="text-2xl font-extrabold text-slate-800 tabular-nums mt-1">{value}</p>
+      {sub && <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">{sub}</p>}
+    </div>
+  )
+}
+
+const th = 'px-3 py-2.5 text-right text-[11px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap'
+const td = 'px-3 py-2.5 text-right tabular-nums whitespace-nowrap'
+
+export default function CplView({ leads }: { leads: CplLead[] }) {
+  const [from, setFrom] = useState<string>(MONTH_KEYS[0])
+  const [to, setTo] = useState<string>(MONTH_KEYS[MONTH_KEYS.length - 1])
+  const f = from <= to ? from : to
+  const t = from <= to ? to : from
+
+  const S = useMemo(() => summarize(leads, f, t), [leads, f, t])
+  const M = useMemo(() => monthly(leads, f, t), [leads, f, t])
+  const E = useMemo(() => eventRows(leads, f, t), [leads, f, t])
+  const fullPeriod = f === MONTH_KEYS[0] && t === MONTH_KEYS[MONTH_KEYS.length - 1]
+
+  // ── CMO read: plain-language observations computed from the numbers ──
+  const insights = useMemo(() => {
+    const out: { tone: 'good' | 'bad' | 'info'; text: string }[] = []
+    const ch = S.channels
+    const withCust = ch.filter(c => c.customers > 0 && c.total > 0)
+    if (withCust.length > 1) {
+      const best = [...withCust].sort((a, b) => a.total / a.customers - b.total / b.customers)[0]
+      const worst = [...withCust].sort((a, b) => b.total / b.customers - a.total / a.customers)[0]
+      out.push({ tone: 'info', text: `${best.channel} is the cheapest way to win a customer (${fmtUSD(best.total / best.customers)} CAC); ${worst.channel} is the most expensive (${fmtUSD(worst.total / worst.customers)}).` })
+    }
+    const ev = ch.find(c => c.channel === 'Event')
+    if (ev && S.spend.total > 0) {
+      const share = (ev.total / S.spend.total) * 100
+      const arrShare = S.arr > 0 ? (ev.arr / S.arr) * 100 : 0
+      out.push({ tone: arrShare < share ? 'bad' : 'good', text: `Events absorb ${share.toFixed(0)}% of all spend but bring ${arrShare.toFixed(0)}% of new ARR. ${fmtUSD(ev.total)} buys ${fmtNum(ev.leads)} leads (${fmtUSD(ev.total / Math.max(ev.leads, 1))} each).` })
+    }
+    const zero = E.rows.filter(r => r.total >= 2000 && r.customers === 0)
+    if (zero.length) {
+      const sp = zero.reduce((s, r) => s + r.total, 0)
+      out.push({ tone: 'bad', text: `${zero.length} event${zero.length > 1 ? 's' : ''} with $2K+ spend have no customer yet (${fmtUSD(sp)} in total): ${zero.slice(0, 4).map(r => r.event).join(', ')}${zero.length > 4 ? '…' : ''}.` })
+    }
+    const winners = E.rows.filter(r => r.arr > 0 && r.arrPerDollar !== null).sort((a, b) => (b.arrPerDollar ?? 0) - (a.arrPerDollar ?? 0))
+    if (winners[0]) out.push({ tone: 'good', text: `Best event return: ${winners[0].event} — ${fmtUSD(winners[0].arr)} ARR on ${fmtUSD(winners[0].total)} spend (${(winners[0].arrPerDollar ?? 0).toFixed(1)}x).` })
+    if (S.paybackMonths !== null) out.push({ tone: S.paybackMonths <= 12 ? 'good' : 'bad', text: `Blended CAC of ${fmtUSD(S.cac)} is recovered in ~${S.paybackMonths.toFixed(1)} months of MRR (average new customer pays ${fmtUSD(S.mrr / Math.max(S.customers, 1))}/month, before delivery cost).` })
+    if (S.spend.total > 0) out.push({ tone: 'info', text: `Each $1 of marketing & sales-development spend has produced ${(S.arrPerDollar ?? 0).toFixed(2)} of new ARR. Team salaries are ${(((S.spend.marketing + S.spend.sales) / S.spend.total) * 100).toFixed(0)}% of the cost base, programs ${((S.spend.program / S.spend.total) * 100).toFixed(0)}%.` })
+    return out
+  }, [S, E])
+
+  const heads = Object.entries(S.spend.byHead).sort((a, b) => b[1] - a[1])
+  const maxHead = Math.max(...heads.map(h => h[1]), 1)
+
+  // ── Budget vs actual (USD, Apr–Nov 26 from the workbook) ──
+  const budget = useMemo(() => {
+    const g = new Map<string, { b: number; a: number; bfy: number; afy: number }>()
+    for (const r of BUDGET_ROWS) {
+      const k = r.head.replace(/ & .*/, '') === 'Podcast' ? 'Podcast & Virtual' : r.head
+      const cur = g.get(k) ?? { b: 0, a: 0, bfy: 0, afy: 0 }
+      g.set(k, { b: cur.b + r.b, a: cur.a + r.a, bfy: cur.bfy + r.bfy, afy: cur.afy + r.afy })
+    }
+    return [...g.entries()].filter(([k]) => !/^total$|grand total|salary \+|events - /i.test(k)).map(([k, v]) => ({ head: k, ...v }))
+  }, [])
+
+  return (
+    <div className="space-y-6">
+      <PageHero icon={BadgeDollarSign} title="CPL Calculation"
+        subtitle="What each lead, meeting and customer really costs — marketing spend from the Budget vs Actuals workbook set against MMS leads and closed-won deals." />
+
+      {/* Period */}
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Period</span>
+        <select value={from} onChange={e => setFrom(e.target.value)} className="text-sm border border-slate-200 rounded-lg px-3 py-1.5 bg-white">
+          {MONTH_KEYS.map(k => <option key={k} value={k}>{monthLabel(k)}</option>)}
+        </select>
+        <span className="text-xs text-slate-400">to</span>
+        <select value={to} onChange={e => setTo(e.target.value)} className="text-sm border border-slate-200 rounded-lg px-3 py-1.5 bg-white">
+          {MONTH_KEYS.map(k => <option key={k} value={k}>{monthLabel(k)}</option>)}
+        </select>
+        {!fullPeriod && <button onClick={() => { setFrom(MONTH_KEYS[0]); setTo(MONTH_KEYS[MONTH_KEYS.length - 1]) }} className="text-xs font-semibold text-indigo-600 hover:underline">Reset to Apr–Nov 26</button>}
+        <span className="text-[11px] text-slate-400">Spend ties to the workbook ($316,655 for Apr–Nov 26, including Jan–Mar prepaid event costs in the first month). Leads count by lead date, customers by closed date.</span>
+      </div>
+
+      {/* KPIs */}
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        <Kpi label="Total spend" value={fmtUSD(S.spend.total)} sub={`Programs ${fmtUSD(S.spend.program)} · Teams ${fmtUSD(S.spend.marketing + S.spend.sales)}`} tone="indigo" />
+        <Kpi label="Leads (MQL)" value={fmtNum(S.leads)} sub={`${fmtNum(S.sqls)} SQL · ${fmtNum(S.meetings)} successful meetings`} />
+        <Kpi label="Cost per lead" value={fmtUSD(S.cpl)} sub={`Programs only ${fmtUSD(S.programCpl)}`} tone="amber" />
+        <Kpi label="Cost per SQL" value={fmtUSD(S.costPerSql)} sub={`Per meeting ${fmtUSD(S.costPerMeeting)}`} tone="amber" />
+        <Kpi label="New customers" value={fmtNum(S.customers)} sub={`${fmtNum(S.seats, 1)} seats · ${fmtUSD(S.arr)} ARR`} tone="emerald" />
+        <Kpi label="Cost per customer (CAC)" value={fmtUSD(S.cac)} sub="Fully loaded: programs + marketing team + sales-dev team" tone="rose" />
+        <Kpi label="Program CAC" value={fmtUSD(S.programCac)} sub="Events, travel, tools, podcast only" />
+        <Kpi label="Marketing CAC" value={fmtUSD(S.marketingCac)} sub="Programs + marketing team salaries" />
+        <Kpi label="ARR per $1 spent" value={S.arrPerDollar === null ? '—' : S.arrPerDollar.toFixed(2) + 'x'} sub="New ARR ÷ total spend" tone="emerald" />
+        <Kpi label="Cost per seat" value={fmtUSD(S.costPerSeat)} sub="160 hrs = 1 seat" />
+        <Kpi label="CAC payback" value={S.paybackMonths === null ? '—' : S.paybackMonths.toFixed(1) + ' mo'} sub="CAC ÷ average MRR per new customer" tone={S.paybackMonths !== null && S.paybackMonths > 12 ? 'rose' : 'emerald'} />
+        <Kpi label="Online vs offline" value={S.spend.total > 0 ? `${Math.round((S.spend.offline / S.spend.total) * 100)}% offline` : '—'} sub={`Events+travel ${fmtUSD(S.spend.offline)} · rest ${fmtUSD(S.spend.online)}`} />
+      </div>
+
+      {/* CMO read */}
+      <Panel icon={Lightbulb} title="CMO read" accent="amber" caption="Plain-language observations generated from the numbers for the selected period">
+        <ul className="space-y-2">
+          {insights.map((i, k) => (
+            <li key={k} className="flex gap-2.5 text-[13px] text-slate-700 leading-snug">
+              <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${i.tone === 'good' ? 'bg-emerald-500' : i.tone === 'bad' ? 'bg-rose-500' : 'bg-indigo-400'}`} />
+              <span>{i.text}</span>
+            </li>
+          ))}
+        </ul>
+      </Panel>
+
+      {/* Channels */}
+      <Panel icon={Layers} title="Channel economics" accent="indigo" caption="Digital = website, email, webinar, organic, direct, referral · Event = conferences · SSG = calling and self-generated" noPad>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 border-b border-slate-100">
+              <tr>
+                <th className={th + ' text-left'}>Channel</th><th className={th}>Spend</th><th className={th}>Leads</th><th className={th}>CPL</th><th className={th}>SQL</th><th className={th}>Cost / SQL</th>
+                <th className={th}>Meetings</th><th className={th}>Customers</th><th className={th}>CAC</th><th className={th}>New ARR</th><th className={th}>ARR / $1</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {S.channels.map(c => (
+                <tr key={c.channel} className="hover:bg-slate-50/60">
+                  <td className="px-3 py-2.5 font-bold text-slate-800">{c.channel}</td>
+                  <td className={td + ' font-semibold text-slate-700'}>{fmtUSD(c.total)}</td>
+                  <td className={td}>{fmtNum(c.leads)}</td>
+                  <td className={td + ' font-bold text-amber-600'}>{fmtUSD(c.leads ? c.total / c.leads : null)}</td>
+                  <td className={td}>{fmtNum(c.sqls)}</td>
+                  <td className={td}>{fmtUSD(c.sqls ? c.total / c.sqls : null)}</td>
+                  <td className={td}>{fmtNum(c.meetings)}</td>
+                  <td className={td + ' text-emerald-700 font-semibold'}>{fmtNum(c.customers)}</td>
+                  <td className={td + ' font-bold text-rose-600'}>{fmtUSD(c.customers ? c.total / c.customers : null)}</td>
+                  <td className={td}>{fmtUSD(c.arr)}</td>
+                  <td className={td}>{c.total > 0 && c.arr > 0 ? (c.arr / c.total).toFixed(2) + 'x' : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot className="bg-slate-50 border-t-2 border-slate-200">
+              <tr className="font-extrabold text-slate-800">
+                <td className="px-3 py-2.5 text-[11px] uppercase tracking-wider">Blended</td>
+                <td className={td}>{fmtUSD(S.spend.total)}</td><td className={td}>{fmtNum(S.leads)}</td><td className={td + ' text-amber-600'}>{fmtUSD(S.cpl)}</td>
+                <td className={td}>{fmtNum(S.sqls)}</td><td className={td}>{fmtUSD(S.costPerSql)}</td><td className={td}>{fmtNum(S.meetings)}</td>
+                <td className={td + ' text-emerald-700'}>{fmtNum(S.customers)}</td><td className={td + ' text-rose-600'}>{fmtUSD(S.cac)}</td>
+                <td className={td}>{fmtUSD(S.arr)}</td><td className={td}>{S.arrPerDollar === null ? '—' : S.arrPerDollar.toFixed(2) + 'x'}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <p className="px-5 py-3 text-[11px] text-slate-400 border-t border-slate-100">
+          Channel spend = direct program spend + marketing-team salaries shared by lead volume + sales-development salaries shared by successful meetings + shared tools by lead volume. See Definitions below.
+        </p>
+      </Panel>
+
+      {/* Trends */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <Panel icon={CalendarDays} title="Spend and cost per lead by month" accent="amber" caption="Bars = spend by layer · line = CPL (right axis)">
+          <div style={{ height: 280 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={M} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="#eef0f5" />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                <YAxis yAxisId="l" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} width={48} tickFormatter={(v: number) => '$' + Math.round(v / 1000) + 'k'} />
+                <YAxis yAxisId="r" orientation="right" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} width={44} tickFormatter={(v: number) => '$' + v} />
+                {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                <Tooltip formatter={(v: any, n: any) => [fmtUSD(Number(v)), n]} />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Bar yAxisId="l" dataKey="program" name="Programs" stackId="s" fill="#6366f1" />
+                <Bar yAxisId="l" dataKey="marketing" name="Marketing team" stackId="s" fill="#a78bfa" />
+                <Bar yAxisId="l" dataKey="sales" name="Sales-dev team" stackId="s" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                <Line yAxisId="r" type="monotone" dataKey="cpl" name="CPL" stroke="#e11d48" strokeWidth={2.5} dot={{ r: 3 }} connectNulls />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+          {M[0]?.label.endsWith('*') && <p className="text-[11px] text-slate-400 mt-1">* first month includes Jan–Mar 2026 prepaid event costs.</p>}
+        </Panel>
+
+        <Panel icon={Target} title="Customers won and CAC by month" accent="emerald" caption="Bars = customers closed · line = fully-loaded CAC (right axis, months with a close)">
+          <div style={{ height: 280 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={M} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="#eef0f5" />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                <YAxis yAxisId="l" allowDecimals={false} tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} width={32} />
+                <YAxis yAxisId="r" orientation="right" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} width={48} tickFormatter={(v: number) => '$' + Math.round(v / 1000) + 'k'} />
+                {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                <Tooltip formatter={(v: any, n: any) => [n === 'CAC' ? fmtUSD(Number(v)) : v, n]} />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Bar yAxisId="l" dataKey="customers" name="Customers" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={36} />
+                <Line yAxisId="r" type="monotone" dataKey="cac" name="CAC" stroke="#e11d48" strokeWidth={2.5} dot={{ r: 3 }} connectNulls />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        </Panel>
+      </div>
+
+      {/* Spend mix */}
+      <Panel icon={Wallet} title="Where the money went" accent="violet" caption="Actual spend by head for the selected period">
+        <div className="space-y-2.5">
+          {heads.map(([h, v]) => (
+            <div key={h} className="flex items-center gap-3">
+              <span className="w-36 text-xs font-semibold text-slate-600 shrink-0">{h}</span>
+              <div className="flex-1 h-3 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500" style={{ width: `${(v / maxHead) * 100}%` }} /></div>
+              <span className="w-24 text-right text-xs font-bold tabular-nums text-slate-700">{fmtUSD(v)}</span>
+              <span className="w-12 text-right text-[11px] text-slate-400 tabular-nums">{S.spend.total > 0 ? ((v / S.spend.total) * 100).toFixed(0) : 0}%</span>
+            </div>
+          ))}
+        </div>
+      </Panel>
+
+      {/* Events */}
+      <Panel icon={Gauge} title="Event return on spend" accent="fuchsia" noPad
+        caption={`Direct spend per event + share of ${fmtUSD(E.general)} shared event costs (team hotels, trips, gifts) spread by direct spend`}>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 border-b border-slate-100">
+              <tr>
+                <th className={th + ' text-left'}>Event</th><th className={th}>Direct</th><th className={th}>Shared</th><th className={th}>Total cost</th><th className={th}>Leads</th><th className={th}>CPL</th>
+                <th className={th}>SQL</th><th className={th}>Meetings</th><th className={th}>Customers</th><th className={th}>CAC</th><th className={th}>New ARR</th><th className={th}>ARR / $1</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {E.rows.map(r => {
+                const bad = r.total >= 2000 && r.customers === 0
+                return (
+                  <tr key={r.event} className={bad ? 'bg-rose-50/40' : 'hover:bg-slate-50/60'}>
+                    <td className="px-3 py-2.5 font-semibold text-slate-800 whitespace-nowrap">{r.event}</td>
+                    <td className={td}>{fmtUSD(r.direct)}</td><td className={td + ' text-slate-400'}>{fmtUSD(r.shared)}</td><td className={td + ' font-bold text-slate-800'}>{fmtUSD(r.total)}</td>
+                    <td className={td}>{fmtNum(r.leads)}</td><td className={td + ' text-amber-600 font-semibold'}>{fmtUSD(r.cpl)}</td>
+                    <td className={td}>{fmtNum(r.sqls)}</td><td className={td}>{fmtNum(r.meetings)}</td>
+                    <td className={td + ' text-emerald-700 font-semibold'}>{fmtNum(r.customers)}</td><td className={td + ' text-rose-600 font-semibold'}>{fmtUSD(r.cac)}</td>
+                    <td className={td}>{fmtUSD(r.arr)}</td><td className={td}>{r.arrPerDollar ? r.arrPerDollar.toFixed(1) + 'x' : '—'}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="px-5 py-3 text-[11px] text-slate-400 border-t border-slate-100">
+          Rows shaded red: $2K+ spent and no customer yet. Events booked late in the period (e.g. Sept–Nov) may still convert. MMS event names are matched to ledger events (e.g. “SNH 2026” and “SNH Raffle 2026” → SNH).
+        </p>
+      </Panel>
+
+      {/* Budget */}
+      <Panel icon={Wallet} title="Budget vs actual" accent="emerald" noPad caption="From the workbook (USD) — Apr–Nov 26 and the full year Apr 26–Mar 27">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 border-b border-slate-100">
+              <tr><th className={th + ' text-left'}>Head</th><th className={th}>Budget Apr–Nov</th><th className={th}>Actual Apr–Nov</th><th className={th}>Used</th><th className={th}>Budget FY</th><th className={th}>Actual / est. FY</th></tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {budget.map(b => (
+                <tr key={b.head}>
+                  <td className="px-3 py-2.5 font-semibold text-slate-800">{b.head}</td>
+                  <td className={td}>{fmtUSD(b.b)}</td><td className={td + ' font-semibold'}>{fmtUSD(b.a)}</td>
+                  <td className={td}>
+                    <span className={`inline-block px-2 py-0.5 rounded-md text-xs font-bold ${b.b > 0 && b.a / b.b > 1 ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>{b.b > 0 ? Math.round((b.a / b.b) * 100) + '%' : '—'}</span>
+                  </td>
+                  <td className={td}>{fmtUSD(b.bfy)}</td><td className={td}>{fmtUSD(b.afy)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+
+      {/* Definitions */}
+      <Panel icon={BookOpen} title="Definitions and assumptions" accent="indigo" caption="How every number is calculated">
+        <ul className="space-y-1.5 text-[12.5px] text-slate-600 leading-relaxed list-disc pl-5">
+          <li><b>Spend</b> comes from the Budget vs Actuals workbook: people cost from the People cost tab (INR ÷ 92), event, travel and podcast actuals from the expense ledger, tools from the Tools lines (spread evenly across months because the ledger has no monthly split). Rows marked “Ignore” and personal expenses are excluded. Total ties to the workbook ($316,655 for Apr–Nov 26).</li>
+          <li><b>Cost layers:</b> Programs (events, travel, tools, podcast) · Marketing team (content, SEO, social, design, CRM, database, marketing head) · Sales-development team (BDRs, tele-callers, Nathan).</li>
+          <li><b>Lead (MQL)</b> = every lead in MMS by lead date. <b>SQL</b> = status SQL, Opportunity or Customer (for Event leads a successful meeting also makes it SQL). <b>Customer</b> = Closed Won, counted once per email, by closed date. <b>New ARR</b> = MRR × 12 + one-time revenue.</li>
+          <li><b>CPL</b> = total spend ÷ leads. <b>Program CPL</b> excludes salaries. <b>CAC</b> = total spend ÷ new customers (fully loaded). <b>Program CAC</b> uses programs only; <b>Marketing CAC</b> adds marketing-team salaries.</li>
+          <li><b>Channel allocation:</b> program spend tagged to a channel stays there (events and travel → Event; callhippo, LinkedIn Navigator, Seamless, database → SSG; Semrush, podcast → Digital). Marketing-team salaries and shared tools (HubSpot, Zoom) are shared by lead volume. Sales-development salaries are shared by successful meetings.</li>
+          <li><b>CAC payback</b> = CAC ÷ average MRR per new customer. It ignores delivery cost, so true gross-margin payback is longer.</li>
+          <li>Leads and customers are matched by period, not cohort: a customer closed in the period may have come from an earlier lead. Influencer / email promotion ($5K budget) and Google/LinkedIn ads ($30K budget) show no spend yet.</li>
+          <li>Spend data is a snapshot of the workbook. To refresh it, send the updated workbook and ask for “update CPL data”.</li>
+        </ul>
+      </Panel>
+    </div>
+  )
+}
