@@ -27,7 +27,7 @@ const td = 'px-3 py-2.5 text-right tabular-nums whitespace-nowrap'
 
 export default function CplView({ leads }: { leads: CplLead[] }) {
   const [from, setFrom] = useState<string>(MONTH_KEYS[0])
-  const [to, setTo] = useState<string>(MONTH_KEYS[MONTH_KEYS.length - 1])
+  const [to, setTo] = useState<string>('2026-11')
   const [est, setEst] = useState(true)
   const [margin, setMargin] = useState(60) // gross margin %, used for the profit-based payback
   const f = from <= to ? from : to
