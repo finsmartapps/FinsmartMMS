@@ -179,8 +179,8 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
         </ul>
       </Panel>
 
-      {/* Channels */}
-      <Panel icon={Layers} title="Channel economics" accent="indigo" caption="Digital = website, email, webinar, organic, direct, referral · Event = conferences · SSG = calling and self-generated" noPad>
+      {/* Channels: online vs offline */}
+      <Panel icon={Layers} title="Channel economics" accent="indigo" caption="Online = webinar, organic, direct, sales self generated, LinkedIn, email, Meta Ads, calling, social media · Offline = event, referral" noPad>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 border-b border-slate-100">
@@ -190,29 +190,29 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {S.channels.map(c => (
-                <tr key={c.channel} className="hover:bg-slate-50/60">
-                  <td className="px-3 py-2.5 font-bold text-slate-800">{c.channel}</td>
-                  <td className={td + ' font-semibold text-slate-700'}>{fmtUSD(c.total)}</td>
-                  <td className={td}>{fmtNum(c.leads)}</td>
-                  <td className={td + ' font-bold text-amber-600'}>{fmtUSD(c.leads ? c.total / c.leads : null)}</td>
-                  <td className={td}>{fmtNum(c.sqls)}</td>
-                  <td className={td}>{fmtUSD(c.sqls ? c.total / c.sqls : null)}</td>
-                  <td className={td}>{fmtNum(c.meetings)}</td>
-                  <td className={td + ' text-emerald-700 font-semibold'}>{fmtNum(c.customers)}</td>
-                  <td className={td + ' font-semibold text-slate-700'}>{c.seats > 0 ? fmtNum(c.seats, 2) : '—'}</td>
-                  <td className={td + ' font-bold text-rose-600'}>{fmtUSD(c.customers ? c.total / c.customers : null)}</td>
-                  <td className={td}>{fmtUSD(c.seats > 0 ? c.total / c.seats : null)}</td>
-                  <td className={td}>{fmtUSD(c.arr)}</td>
-                  <td className={td}>{c.total > 0 && c.arr > 0 ? (c.arr / c.total).toFixed(2) + 'x' : '—'}</td>
+              {([['Online', OO.online], ['Offline', OO.offline]] as const).map(([name, g]) => (
+                <tr key={name} className="hover:bg-slate-50/60">
+                  <td className="px-3 py-2.5 font-bold text-slate-800">{name}</td>
+                  <td className={td + ' font-semibold text-slate-700'}>{fmtUSD(g.spend)}</td>
+                  <td className={td}>{fmtNum(g.mqls)}</td>
+                  <td className={td + ' font-bold text-amber-600'}>{fmtUSD(g.cpl)}</td>
+                  <td className={td}>{fmtNum(g.sqls)}</td>
+                  <td className={td}>{fmtUSD(g.costPerSql)}</td>
+                  <td className={td}>{fmtNum(g.meetings)}</td>
+                  <td className={td + ' text-emerald-700 font-semibold'}>{fmtNum(g.customers)}</td>
+                  <td className={td + ' font-semibold text-slate-700'}>{g.seats > 0 ? fmtNum(g.seats, 2) : '—'}</td>
+                  <td className={td + ' font-bold text-rose-600'}>{fmtUSD(g.cac)}</td>
+                  <td className={td}>{fmtUSD(g.costPerSeat)}</td>
+                  <td className={td}>{fmtUSD(g.arr)}</td>
+                  <td className={td}>{g.arrPerDollar === null || g.arr <= 0 ? '—' : g.arrPerDollar.toFixed(2) + 'x'}</td>
                 </tr>
               ))}
             </tbody>
             <tfoot className="bg-slate-50 border-t-2 border-slate-200">
               <tr className="font-extrabold text-slate-800">
                 <td className="px-3 py-2.5 text-[11px] uppercase tracking-wider">Blended</td>
-                <td className={td}>{fmtUSD(S.spend.total)}</td><td className={td}>{fmtNum(S.leads)}</td><td className={td + ' text-amber-600'}>{fmtUSD(S.cpl)}</td>
-                <td className={td}>{fmtNum(S.sqls)}</td><td className={td}>{fmtUSD(S.costPerSql)}</td><td className={td}>{fmtNum(S.meetings)}</td>
+                <td className={td}>{fmtUSD(OO.total)}</td><td className={td}>{fmtNum(OO.online.mqls + OO.offline.mqls)}</td><td className={td + ' text-amber-600'}>{fmtUSD(S.cpl)}</td>
+                <td className={td}>{fmtNum(OO.online.sqls + OO.offline.sqls)}</td><td className={td}>{fmtUSD(S.costPerSql)}</td><td className={td}>{fmtNum(OO.online.meetings + OO.offline.meetings)}</td>
                 <td className={td + ' text-emerald-700'}>{fmtNum(S.customers)}</td><td className={td}>{fmtNum(S.seats, 2)}</td><td className={td + ' text-rose-600'}>{fmtUSD(S.cac)}</td><td className={td}>{fmtUSD(S.costPerSeat)}</td>
                 <td className={td}>{fmtUSD(S.arr)}</td><td className={td}>{S.arrPerDollar === null ? '—' : S.arrPerDollar.toFixed(2) + 'x'}</td>
               </tr>
@@ -220,7 +220,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
           </table>
         </div>
         <p className="px-5 py-3 text-[11px] text-slate-400 border-t border-slate-100">
-          Channel spend = direct program spend + marketing-team salaries shared by lead volume + sales-development salaries shared by meetings held + shared tools by lead volume. See Definitions below.
+          Spend follows the workbook&apos;s own split: Online = salaries, podcast/virtual and tools; Offline = events, conferences and travel. Leads, meetings and customers are grouped by lead source. See Definitions below.
         </p>
       </Panel>
 
@@ -381,7 +381,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
           <li><b>Cost layers:</b> Programs (events, travel, tools, podcast) · Marketing team (content, SEO, social, design, CRM, database, marketing head) · Sales-development team (BDRs, tele-callers, Nathan).</li>
           <li><b>Lead (MQL)</b> = every lead in MMS by lead date. <b>SQL</b> = Lead Status SQL, meaning a meeting was booked (same as the Funnel table and Marketing dashboard; for Event leads a successful meeting also makes it SQL). <b>Meeting held</b> = Successful Meeting ticked. Cost per SQL is per booked meeting; cost per meeting held is shown under it. <b>Customer</b> = Closed Won, counted once per email, by closed date. <b>New ARR</b> = MRR × 12 + one-time revenue.</li>
           <li><b>Cost per MQL (CPL)</b> = total spend ÷ MQLs (every lead is an MQL). <b>Programs-only</b> excludes salaries. <b>CAC</b> = total spend ÷ new customers (fully loaded). <b>Program CAC</b> uses programs only; <b>Marketing CAC</b> adds marketing-team salaries.</li>
-          <li><b>Channel allocation:</b> program spend tagged to a channel stays there (events and travel → Event; callhippo, LinkedIn Navigator, Seamless, database → SSG; Semrush, podcast → Digital). Marketing-team salaries and shared tools (HubSpot, Zoom) are shared by lead volume. Sales-development salaries are shared by meetings held.</li>
+          <li><b>Online vs offline:</b> spend follows the workbook&apos;s Summary by Spend Type. Online = people salaries + podcast/virtual + tools; Offline = events, conferences and travel. Leads and customers are grouped by lead source: Event and Referral are offline, every other source is online.</li>
           <li><b>CAC payback</b> = CAC ÷ (average MRR per new customer × gross margin). The gross margin is set at the top (default 60%); the revenue-only payback is shown beside it.</li>
           <li>Leads and customers are matched by period, not cohort: a customer closed in the period may have come from an earlier lead. Influencer / email promotion ($5K budget) and Google/LinkedIn ads ($30K budget) show no spend yet.</li>
           <li>Spend data is a snapshot of the workbook. To refresh it, send the updated workbook and ask for “update CPL data”.</li>
