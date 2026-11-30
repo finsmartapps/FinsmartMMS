@@ -238,7 +238,18 @@ export function customerRows(leads: CplLead[], from: string, to: string, group: 
     .sort((a, b) => b.closedDate.localeCompare(a.closedDate))
 }
 
-export const fmtUSD =(n: number | null | undefined, d = 0) =>
+// Leads behind the SQL (meeting booked) number for a period (by lead date) and group.
+export function sqlRows(leads: CplLead[], from: string, to: string, group: 'online' | 'offline' | 'all') {
+  return leads
+    .filter(l => isSqlLead(l) && inRange(l.lead_date, from, to) && (group === 'all' || isOffline(l) === (group === 'offline')))
+    .map(l => ({
+      name: l.name ?? '', company: l.company_name ?? '', email: l.email ?? '', source: l.lead_source ?? '', dataSource: l.data_source ?? '',
+      leadDate: l.lead_date ?? '', stage: l.lead_stage ?? '', outcome: l.meeting_outcome ?? '', held: hadMeeting(l), assigned: l.assigned_to ?? '',
+    }))
+    .sort((a, b) => b.leadDate.localeCompare(a.leadDate))
+}
+
+export const fmtUSD = (n: number | null | undefined, d = 0) =>
   n === null || n === undefined || !isFinite(n) ? '—' : '$' + n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })
 export const fmtNum = (n: number | null | undefined, d = 0) =>
   n === null || n === undefined || !isFinite(n) ? '—' : n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })

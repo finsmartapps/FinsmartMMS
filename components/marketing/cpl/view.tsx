@@ -4,16 +4,17 @@ import { useMemo, useState } from 'react'
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import { PageHero, Panel } from '@/components/marketing/ui/panel'
 import { BadgeDollarSign, Gauge, Layers, CalendarDays, Wallet, Lightbulb, BookOpen, Target } from 'lucide-react'
-import { summarize, monthly, eventRows, onlineOffline, customerRows, ONLINE_SOURCES_LABEL, OFFLINE_SOURCES_LABEL, MONTH_KEYS, fmtUSD, fmtNum, type CplLead, type GroupStats } from '@/lib/cpl/calc'
+import { summarize, monthly, eventRows, onlineOffline, customerRows, sqlRows, ONLINE_SOURCES_LABEL, OFFLINE_SOURCES_LABEL, MONTH_KEYS, fmtUSD, fmtNum, type CplLead, type GroupStats } from '@/lib/cpl/calc'
 import { BUDGET_ROWS } from '@/lib/cpl/budget-data'
 import { SPEND_ROWS } from '@/lib/cpl/spend-data'
 
 const monthLabel = (k: string) => new Date(k + '-01T00:00:00').toLocaleDateString('en-US', { month: 'short', year: '2-digit' })
 
-function Kpi({ label, value, sub, tone = 'slate' }: { label: string; value: string; sub?: string; tone?: 'slate' | 'indigo' | 'emerald' | 'rose' | 'amber' }) {
+function Kpi({ label, value, sub, tone = 'slate', onClick }: { label: string; value: string; sub?: string; tone?: 'slate' | 'indigo' | 'emerald' | 'rose' | 'amber'; onClick?: () => void }) {
   const bar = { slate: 'bg-slate-300', indigo: 'bg-indigo-500', emerald: 'bg-emerald-500', rose: 'bg-rose-500', amber: 'bg-amber-500' }[tone]
   return (
-    <div className="relative bg-white rounded-2xl ring-1 ring-slate-200/70 shadow-sm p-4 overflow-hidden">
+    <div onClick={onClick} title={onClick ? 'Click for details' : undefined}
+      className={`relative bg-white rounded-2xl ring-1 ring-slate-200/70 shadow-sm p-4 overflow-hidden ${onClick ? 'cursor-pointer hover:ring-indigo-300 hover:shadow-md transition' : ''}`}>
       <span className={`absolute left-0 top-0 bottom-0 w-1 ${bar}`} />
       <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{label}</p>
       <p className="text-2xl font-extrabold text-slate-800 tabular-nums mt-1">{value}</p>
@@ -25,7 +26,7 @@ function Kpi({ label, value, sub, tone = 'slate' }: { label: string; value: stri
 const th = 'px-3 py-2.5 text-right text-[11px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap'
 const td = 'px-3 py-2.5 text-right tabular-nums whitespace-nowrap'
 
-function ChannelBlock({ title, subtitle, spendNote, g, margin, tone }: { title: string; subtitle: string; spendNote: string; g: GroupStats; margin: number; tone: 'indigo' | 'amber' }) {
+function ChannelBlock({ title, subtitle, spendNote, g, margin, tone, onSql }: { title: string; subtitle: string; spendNote: string; g: GroupStats; margin: number; tone: 'indigo' | 'amber'; onSql: () => void }) {
   const payback = g.cac !== null && g.avgMrr > 0 && margin > 0 ? g.cac / (g.avgMrr * (margin / 100)) : null
   const revPayback = g.cac !== null && g.avgMrr > 0 ? g.cac / g.avgMrr : null
   return (
@@ -38,7 +39,7 @@ function ChannelBlock({ title, subtitle, spendNote, g, margin, tone }: { title: 
         <Kpi label={`${title} spend`} value={fmtUSD(g.spend)} sub={spendNote} tone={tone} />
         <Kpi label="MQLs (all leads)" value={fmtNum(g.mqls)} sub="Leads from these sources" />
         <Kpi label="Cost per MQL" value={fmtUSD(g.cpl)} sub="Spend ÷ MQLs" tone="amber" />
-        <Kpi label="SQL (meeting booked)" value={fmtNum(g.sqls)} sub={`${fmtNum(g.meetings)} meetings held`} />
+        <Kpi label="SQL (meeting booked)" value={fmtNum(g.sqls)} sub={`${fmtNum(g.meetings)} meetings held`} onClick={onSql} />
         <Kpi label="Cost per SQL" value={fmtUSD(g.costPerSql)} sub="Per booked meeting" tone="amber" />
         <Kpi label="Cost per meeting" value={fmtUSD(g.costPerMeeting)} sub="Per meeting held" />
         <Kpi label="Customer Acquisition Cost" value={fmtUSD(g.cac)} sub={`${fmtNum(g.customers)} new customers · spend ÷ customers`} tone="rose" />
@@ -56,6 +57,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
   const [est, setEst] = useState(true)
   const [margin, setMargin] = useState(60) // gross margin %, used for the profit-based payback
   const [custOpen, setCustOpen] = useState<'online' | 'offline' | 'all' | null>(null)
+  const [sqlOpen, setSqlOpen] = useState<'online' | 'offline' | 'all' | null>(null)
   const f = from <= to ? from : to
   const t = from <= to ? to : from
 
@@ -164,8 +166,8 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
         <Kpi label="Offline spend" value={fmtUSD(OO.offline.spend)} sub={`${OO.total > 0 ? Math.round((OO.offline.spend / OO.total) * 100) : 0}% · events + conferences + travel`} tone="amber" />
         <Kpi label="Total leads" value={fmtNum(OO.online.mqls + OO.offline.mqls)} sub={`Online ${fmtNum(OO.online.mqls)} · Offline ${fmtNum(OO.offline.mqls)}`} tone="emerald" />
       </div>
-      <ChannelBlock title="Online" subtitle={ONLINE_SOURCES_LABEL} spendNote="Salary + online events + tools" g={OO.online} margin={margin} tone="indigo" />
-      <ChannelBlock title="Offline" subtitle={OFFLINE_SOURCES_LABEL} spendNote="Events + conferences + travel" g={OO.offline} margin={margin} tone="amber" />
+      <ChannelBlock title="Online" subtitle={ONLINE_SOURCES_LABEL} spendNote="Salary + online events + tools" g={OO.online} margin={margin} tone="indigo" onSql={() => setSqlOpen('online')} />
+      <ChannelBlock title="Offline" subtitle={OFFLINE_SOURCES_LABEL} spendNote="Events + conferences + travel" g={OO.offline} margin={margin} tone="amber" onSql={() => setSqlOpen('offline')} />
 
       {/* Quick glossary */}
       <div className="rounded-2xl bg-indigo-50/60 ring-1 ring-indigo-100 px-5 py-3 text-[12px] text-slate-600 leading-relaxed">
@@ -204,7 +206,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
                   <td className={td + ' font-semibold text-slate-700'}>{fmtUSD(g.spend)}</td>
                   <td className={td}>{fmtNum(g.mqls)}</td>
                   <td className={td + ' font-bold text-amber-600'}>{fmtUSD(g.cpl)}</td>
-                  <td className={td}>{fmtNum(g.sqls)}</td>
+                  <td className={td}><button onClick={() => setSqlOpen(name === 'Online' ? 'online' : 'offline')} className="underline decoration-dotted underline-offset-2 hover:text-indigo-700" title="Click for details">{fmtNum(g.sqls)}</button></td>
                   <td className={td}>{fmtUSD(g.costPerSql)}</td>
                   <td className={td}>{fmtNum(g.meetings)}</td>
                   <td className={td + ' text-emerald-700 font-semibold'}>
@@ -222,7 +224,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
               <tr className="font-extrabold text-slate-800">
                 <td className="px-3 py-2.5 text-[11px] uppercase tracking-wider">Blended</td>
                 <td className={td}>{fmtUSD(OO.total)}</td><td className={td}>{fmtNum(OO.online.mqls + OO.offline.mqls)}</td><td className={td + ' text-amber-600'}>{fmtUSD(S.cpl)}</td>
-                <td className={td}>{fmtNum(OO.online.sqls + OO.offline.sqls)}</td><td className={td}>{fmtUSD(S.costPerSql)}</td><td className={td}>{fmtNum(OO.online.meetings + OO.offline.meetings)}</td>
+                <td className={td}><button onClick={() => setSqlOpen('all')} className="underline decoration-dotted underline-offset-2 hover:text-indigo-700" title="Click for details">{fmtNum(OO.online.sqls + OO.offline.sqls)}</button></td><td className={td}>{fmtUSD(S.costPerSql)}</td><td className={td}>{fmtNum(OO.online.meetings + OO.offline.meetings)}</td>
                 <td className={td + ' text-emerald-700'}><button onClick={() => setCustOpen('all')} className="underline decoration-dotted underline-offset-2 hover:text-emerald-900" title="Click for customer details">{fmtNum(S.customers)}</button></td><td className={td}>{fmtNum(S.seats, 2)}</td><td className={td + ' text-rose-600'}>{fmtUSD(S.cac)}</td><td className={td}>{fmtUSD(S.costPerSeat)}</td>
                 <td className={td}>{fmtUSD(S.arr)}</td><td className={td}>{S.arrPerDollar === null ? '—' : S.arrPerDollar.toFixed(2) + 'x'}</td>
               </tr>
@@ -233,6 +235,48 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
           Spend follows the workbook&apos;s own split: Online = salaries, podcast/virtual and tools; Offline = events, conferences and travel. Leads, meetings and customers are grouped by lead source. See Definitions below.
         </p>
       </Panel>
+      {sqlOpen && (() => {
+        const rows = sqlRows(leads, f, t, sqlOpen)
+        const label = sqlOpen === 'all' ? 'All channels' : sqlOpen === 'online' ? 'Online' : 'Offline'
+        const held = rows.filter(r => r.held).length
+        const fd = (d: string) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={() => setSqlOpen(null)}>
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[85vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
+              <div className="bg-gradient-to-r from-indigo-600 to-violet-500 px-6 py-4 flex items-center justify-between shrink-0">
+                <div>
+                  <h3 className="text-white font-extrabold text-lg">{label} SQLs (meeting booked), {f} to {t}</h3>
+                  <p className="text-indigo-50 text-xs mt-0.5">{rows.length} SQLs · {held} meetings held · by lead date</p>
+                </div>
+                <button onClick={() => setSqlOpen(null)} className="text-white/80 hover:text-white text-xl leading-none" aria-label="Close">×</button>
+              </div>
+              <div className="overflow-auto">
+                <table className="w-full text-sm">
+                  <thead className="sticky top-0 bg-slate-50 border-b border-slate-100">
+                    <tr>{['Lead', 'Company', 'Source', 'Event / data source', 'Lead date', 'Stage', 'Meeting outcome', 'Held', 'Assigned'].map(h => <th key={h} className="px-3 py-2.5 text-left text-[11px] font-bold text-slate-500 uppercase tracking-wide whitespace-nowrap">{h}</th>)}</tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-50">
+                    {rows.map((r, i) => (
+                      <tr key={i} className="hover:bg-slate-50/60">
+                        <td className="px-3 py-2 font-semibold text-slate-800 whitespace-nowrap">{r.name || '—'}</td>
+                        <td className="px-3 py-2 text-slate-600 whitespace-nowrap">{r.company || '—'}</td>
+                        <td className="px-3 py-2 text-slate-600 whitespace-nowrap">{r.source || '—'}</td>
+                        <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{r.dataSource || '—'}</td>
+                        <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{fd(r.leadDate)}</td>
+                        <td className="px-3 py-2 text-slate-600 whitespace-nowrap">{r.stage || '—'}</td>
+                        <td className="px-3 py-2 text-slate-600 whitespace-nowrap">{r.outcome || '—'}</td>
+                        <td className={`px-3 py-2 font-semibold ${r.held ? 'text-emerald-700' : 'text-slate-400'}`}>{r.held ? 'Yes' : 'No'}</td>
+                        <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{r.assigned || '—'}</td>
+                      </tr>
+                    ))}
+                    {rows.length === 0 && <tr><td colSpan={9} className="px-3 py-8 text-center text-slate-400">No SQLs in this period</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
       {custOpen && (() => {
         const rows = customerRows(leads, f, t, custOpen)
         const label = custOpen === 'all' ? 'All channels' : custOpen === 'online' ? 'Online' : 'Offline'
