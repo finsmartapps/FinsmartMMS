@@ -35,12 +35,11 @@ export const DS_TO_EVENT: Record<string, string> = {
 const ym = (d: string | null) => (d ?? '').slice(0, 7)
 const div = (a: number, b: number) => (b > 0 ? a / b : null)
 
-// SQL = a meeting happened (successful meeting / outcome Completed), or the lead is already a customer.
-// Event leads also count when the sheet's Lead Status says SQL (same rule as the Leads page).
+// SQL = Lead Status "SQL" (a meeting was booked), exactly as in the Funnel by Lead Source table and the Marketing dashboard.
+// (Event leads are promoted to SQL by the Leads page rule before they reach this file.)
+// A meeting HELD is counted separately via hadMeeting.
 const hadMeeting = (l: CplLead) => !!l.successful_meetings || (l.meeting_outcome ?? '').trim().toLowerCase() === 'completed'
-const isSqlLead = (l: CplLead) =>
-  hadMeeting(l) || l.lead_stage === 'Closed Won' ||
-  (leadBucket(l.lead_source ?? '') === 'Event' && ['SQL', 'Opportunity', 'Customer', 'Existing Customer'].includes(l.lead_status ?? ''))
+const isSqlLead = (l: CplLead) => l.lead_status === 'SQL'
 const isCustomer = (l: CplLead) => l.lead_stage === 'Closed Won'
 
 export interface ChannelStats {

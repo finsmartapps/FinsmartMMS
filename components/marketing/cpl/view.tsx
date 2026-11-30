@@ -117,9 +117,9 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
         <Kpi label="Total spend" value={fmtUSD(S.spend.total)} sub={`Programs ${fmtUSD(S.spend.program)} · Teams ${fmtUSD(S.spend.marketing + S.spend.sales)}`} tone="indigo" />
-        <Kpi label="MQLs (all leads)" value={fmtNum(S.leads)} sub={`${fmtNum(S.sqls)} SQL · ${fmtNum(S.meetings)} successful meetings`} />
+        <Kpi label="MQLs (all leads)" value={fmtNum(S.leads)} sub={`${fmtNum(S.sqls)} SQL (meeting booked) · ${fmtNum(S.meetings)} meetings held`} />
         <Kpi label="Cost per MQL" value={fmtUSD(S.cpl)} sub={`Programs only ${fmtUSD(S.programCpl)}`} tone="amber" />
-        <Kpi label="Cost per SQL" value={fmtUSD(S.costPerSql)} sub={`Per meeting ${fmtUSD(S.costPerMeeting)}`} tone="amber" />
+        <Kpi label="Cost per SQL" value={fmtUSD(S.costPerSql)} sub={`Per meeting held ${fmtUSD(S.costPerMeeting)}`} tone="amber" />
         <Kpi label="New customers" value={fmtNum(S.customers)} sub={`${fmtNum(S.seats, 1)} seats · ${fmtUSD(S.arr)} ARR`} tone="emerald" />
         <Kpi label="Cost per customer (CAC)" value={fmtUSD(S.cac)} sub="Fully loaded: programs + marketing team + sales-dev team" tone="rose" />
         <Kpi label="Program CAC" value={fmtUSD(S.programCac)} sub="Events, travel, tools, podcast only" />
@@ -148,8 +148,8 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
           <table className="w-full text-sm">
             <thead className="bg-slate-50 border-b border-slate-100">
               <tr>
-                <th className={th + ' text-left'}>Channel</th><th className={th}>Spend</th><th className={th}>MQL</th><th className={th}>Cost / MQL</th><th className={th}>SQL</th><th className={th}>Cost / SQL</th>
-                <th className={th}>Meetings</th><th className={th}>Customers</th><th className={th}>CAC</th><th className={th}>New ARR</th><th className={th}>ARR / $1</th>
+                <th className={th + ' text-left'}>Channel</th><th className={th}>Spend</th><th className={th}>MQL</th><th className={th}>Cost / MQL</th><th className={th}>SQL (booked)</th><th className={th}>Cost / SQL</th>
+                <th className={th}>Meetings held</th><th className={th}>Customers</th><th className={th}>CAC</th><th className={th}>New ARR</th><th className={th}>ARR / $1</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
@@ -181,7 +181,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
           </table>
         </div>
         <p className="px-5 py-3 text-[11px] text-slate-400 border-t border-slate-100">
-          Channel spend = direct program spend + marketing-team salaries shared by lead volume + sales-development salaries shared by successful meetings + shared tools by lead volume. See Definitions below.
+          Channel spend = direct program spend + marketing-team salaries shared by lead volume + sales-development salaries shared by meetings held + shared tools by lead volume. See Definitions below.
         </p>
       </Panel>
 
@@ -248,7 +248,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
             <thead className="bg-slate-50 border-b border-slate-100">
               <tr>
                 <th className={th + ' text-left'}>Event</th><th className={th}>Direct</th><th className={th}>Shared</th><th className={th}>Total cost</th><th className={th}>MQL</th><th className={th}>Cost / MQL</th>
-                <th className={th}>SQL</th><th className={th}>Meetings</th><th className={th}>Customers</th><th className={th}>CAC</th><th className={th}>New ARR</th><th className={th}>ARR / $1</th>
+                <th className={th}>SQL (booked)</th><th className={th}>Meetings held</th><th className={th}>Customers</th><th className={th}>CAC</th><th className={th}>New ARR</th><th className={th}>ARR / $1</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
@@ -340,9 +340,9 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
         <ul className="space-y-1.5 text-[12.5px] text-slate-600 leading-relaxed list-disc pl-5">
           <li><b>Spend</b> comes from the Budget vs Actuals workbook: people cost from the People cost tab (INR ÷ 92), event, travel and podcast actuals from the expense ledger, tools from the Tools lines (spread evenly across months because the ledger has no monthly split). Rows marked “Ignore” and personal expenses are excluded. Actuals tie to the workbook ($316,655 for Jan–Nov 26). The workbook has no salaries before April, so Jan–Mar salaries are an estimate at the April level; December shows scheduled salaries only until its programs and tools are booked (both switchable above).</li>
           <li><b>Cost layers:</b> Programs (events, travel, tools, podcast) · Marketing team (content, SEO, social, design, CRM, database, marketing head) · Sales-development team (BDRs, tele-callers, Nathan).</li>
-          <li><b>Lead (MQL)</b> = every lead in MMS by lead date. <b>SQL</b> = a meeting happened (successful meeting / completed) or the lead is already a customer; Event leads also count when the sheet&apos;s Lead Status says SQL. <b>Customer</b> = Closed Won, counted once per email, by closed date. <b>New ARR</b> = MRR × 12 + one-time revenue.</li>
+          <li><b>Lead (MQL)</b> = every lead in MMS by lead date. <b>SQL</b> = Lead Status SQL, meaning a meeting was booked (same as the Funnel table and Marketing dashboard; for Event leads a successful meeting also makes it SQL). <b>Meeting held</b> = Successful Meeting ticked. Cost per SQL is per booked meeting; cost per meeting held is shown under it. <b>Customer</b> = Closed Won, counted once per email, by closed date. <b>New ARR</b> = MRR × 12 + one-time revenue.</li>
           <li><b>Cost per MQL (CPL)</b> = total spend ÷ MQLs (every lead is an MQL). <b>Programs-only</b> excludes salaries. <b>CAC</b> = total spend ÷ new customers (fully loaded). <b>Program CAC</b> uses programs only; <b>Marketing CAC</b> adds marketing-team salaries.</li>
-          <li><b>Channel allocation:</b> program spend tagged to a channel stays there (events and travel → Event; callhippo, LinkedIn Navigator, Seamless, database → SSG; Semrush, podcast → Digital). Marketing-team salaries and shared tools (HubSpot, Zoom) are shared by lead volume. Sales-development salaries are shared by successful meetings.</li>
+          <li><b>Channel allocation:</b> program spend tagged to a channel stays there (events and travel → Event; callhippo, LinkedIn Navigator, Seamless, database → SSG; Semrush, podcast → Digital). Marketing-team salaries and shared tools (HubSpot, Zoom) are shared by lead volume. Sales-development salaries are shared by meetings held.</li>
           <li><b>CAC payback</b> = CAC ÷ average MRR per new customer. It ignores delivery cost, so true gross-margin payback is longer.</li>
           <li>Leads and customers are matched by period, not cohort: a customer closed in the period may have come from an earlier lead. Influencer / email promotion ($5K budget) and Google/LinkedIn ads ($30K budget) show no spend yet.</li>
           <li>Spend data is a snapshot of the workbook. To refresh it, send the updated workbook and ask for “update CPL data”.</li>
