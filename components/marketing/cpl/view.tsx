@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import { PageHero, Panel } from '@/components/marketing/ui/panel'
 import { BadgeDollarSign, Gauge, Layers, CalendarDays, Wallet, Lightbulb, BookOpen, Target } from 'lucide-react'
-import { summarize, monthly, eventRows, onlineOffline, ONLINE_SOURCES_LABEL, OFFLINE_SOURCES_LABEL, MONTH_KEYS, fmtUSD, fmtNum, type CplLead, type GroupStats } from '@/lib/cpl/calc'
+import { summarize, monthly, eventRows, onlineOffline, customerRows, ONLINE_SOURCES_LABEL, OFFLINE_SOURCES_LABEL, MONTH_KEYS, fmtUSD, fmtNum, type CplLead, type GroupStats } from '@/lib/cpl/calc'
 import { BUDGET_ROWS } from '@/lib/cpl/budget-data'
 import { SPEND_ROWS } from '@/lib/cpl/spend-data'
 
@@ -55,6 +55,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
   const [to, setTo] = useState<string>('2026-11')
   const [est, setEst] = useState(true)
   const [margin, setMargin] = useState(60) // gross margin %, used for the profit-based payback
+  const [custOpen, setCustOpen] = useState<'online' | 'offline' | 'all' | null>(null)
   const f = from <= to ? from : to
   const t = from <= to ? to : from
 
@@ -206,7 +207,9 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
                   <td className={td}>{fmtNum(g.sqls)}</td>
                   <td className={td}>{fmtUSD(g.costPerSql)}</td>
                   <td className={td}>{fmtNum(g.meetings)}</td>
-                  <td className={td + ' text-emerald-700 font-semibold'}>{fmtNum(g.customers)}</td>
+                  <td className={td + ' text-emerald-700 font-semibold'}>
+                    <button onClick={() => setCustOpen(name === 'Online' ? 'online' : 'offline')} className="underline decoration-dotted underline-offset-2 hover:text-emerald-900" title="Click for customer details">{fmtNum(g.customers)}</button>
+                  </td>
                   <td className={td + ' font-semibold text-slate-700'}>{g.seats > 0 ? fmtNum(g.seats, 2) : '—'}</td>
                   <td className={td + ' font-bold text-rose-600'}>{fmtUSD(g.cac)}</td>
                   <td className={td}>{fmtUSD(g.costPerSeat)}</td>
@@ -220,7 +223,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
                 <td className="px-3 py-2.5 text-[11px] uppercase tracking-wider">Blended</td>
                 <td className={td}>{fmtUSD(OO.total)}</td><td className={td}>{fmtNum(OO.online.mqls + OO.offline.mqls)}</td><td className={td + ' text-amber-600'}>{fmtUSD(S.cpl)}</td>
                 <td className={td}>{fmtNum(OO.online.sqls + OO.offline.sqls)}</td><td className={td}>{fmtUSD(S.costPerSql)}</td><td className={td}>{fmtNum(OO.online.meetings + OO.offline.meetings)}</td>
-                <td className={td + ' text-emerald-700'}>{fmtNum(S.customers)}</td><td className={td}>{fmtNum(S.seats, 2)}</td><td className={td + ' text-rose-600'}>{fmtUSD(S.cac)}</td><td className={td}>{fmtUSD(S.costPerSeat)}</td>
+                <td className={td + ' text-emerald-700'}><button onClick={() => setCustOpen('all')} className="underline decoration-dotted underline-offset-2 hover:text-emerald-900" title="Click for customer details">{fmtNum(S.customers)}</button></td><td className={td}>{fmtNum(S.seats, 2)}</td><td className={td + ' text-rose-600'}>{fmtUSD(S.cac)}</td><td className={td}>{fmtUSD(S.costPerSeat)}</td>
                 <td className={td}>{fmtUSD(S.arr)}</td><td className={td}>{S.arrPerDollar === null ? '—' : S.arrPerDollar.toFixed(2) + 'x'}</td>
               </tr>
             </tfoot>
@@ -230,6 +233,50 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
           Spend follows the workbook&apos;s own split: Online = salaries, podcast/virtual and tools; Offline = events, conferences and travel. Leads, meetings and customers are grouped by lead source. See Definitions below.
         </p>
       </Panel>
+      {custOpen && (() => {
+        const rows = customerRows(leads, f, t, custOpen)
+        const label = custOpen === 'all' ? 'All channels' : custOpen === 'online' ? 'Online' : 'Offline'
+        const seats = rows.reduce((s, r) => s + r.seats, 0), arr = rows.reduce((s, r) => s + r.arr, 0)
+        const people = new Set(rows.map(r => (r.email || r.name).toLowerCase())).size
+        const fd = (d: string) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={() => setCustOpen(null)}>
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[85vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
+              <div className="bg-gradient-to-r from-emerald-600 to-teal-500 px-6 py-4 flex items-center justify-between shrink-0">
+                <div>
+                  <h3 className="text-white font-extrabold text-lg">{label} customers, {f} to {t}</h3>
+                  <p className="text-emerald-50 text-xs mt-0.5">{people} customers · {rows.length} seat packages · {fmtNum(seats, 2)} seats · {fmtUSD(arr)} new ARR · by closed date</p>
+                </div>
+                <button onClick={() => setCustOpen(null)} className="text-white/80 hover:text-white text-xl leading-none" aria-label="Close">×</button>
+              </div>
+              <div className="overflow-auto">
+                <table className="w-full text-sm">
+                  <thead className="sticky top-0 bg-slate-50 border-b border-slate-100">
+                    <tr>{['Customer', 'Company', 'Source', 'Seat type', 'Seats', 'MRR', 'ARR', 'Lead date', 'Closed', 'Assigned'].map(h => <th key={h} className="px-3 py-2.5 text-left text-[11px] font-bold text-slate-500 uppercase tracking-wide whitespace-nowrap">{h}</th>)}</tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-50">
+                    {rows.map((r, i) => (
+                      <tr key={i} className="hover:bg-slate-50/60">
+                        <td className="px-3 py-2 font-semibold text-slate-800 whitespace-nowrap">{r.name || '—'}</td>
+                        <td className="px-3 py-2 text-slate-600 whitespace-nowrap">{r.company || '—'}</td>
+                        <td className="px-3 py-2 text-slate-600 whitespace-nowrap">{r.source || '—'}</td>
+                        <td className="px-3 py-2 text-slate-600 whitespace-nowrap">{r.seatType || '—'}</td>
+                        <td className="px-3 py-2 tabular-nums">{fmtNum(r.seats, 2)}</td>
+                        <td className="px-3 py-2 tabular-nums">{fmtUSD(r.mrr)}</td>
+                        <td className="px-3 py-2 tabular-nums">{fmtUSD(r.arr)}</td>
+                        <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{fd(r.leadDate)}</td>
+                        <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{fd(r.closedDate)}</td>
+                        <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{r.assigned || '—'}</td>
+                      </tr>
+                    ))}
+                    {rows.length === 0 && <tr><td colSpan={10} className="px-3 py-8 text-center text-slate-400">No customers in this period</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
 
       {/* Trends */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">

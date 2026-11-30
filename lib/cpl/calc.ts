@@ -16,6 +16,9 @@ export interface CplLead {
   data_source: string | null
   email: string | null
   name: string | null
+  company_name?: string | null
+  seat_type?: string | null
+  assigned_to?: string | null
 }
 
 export const MONTH_KEYS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12', '2027-01', '2027-02', '2027-03'] as const
@@ -222,7 +225,20 @@ export function onlineOffline(leads: CplLead[], from: string, to: string, includ
   return { online: build(false, onSpend), offline: build(true, offSpend), total: onSpend + offSpend }
 }
 
-export const fmtUSD = (n: number | null | undefined, d = 0) =>
+// Closed-won rows (one per seat package) behind the Customers number for a period and group.
+export function customerRows(leads: CplLead[], from: string, to: string, group: 'online' | 'offline' | 'all') {
+  return leads
+    .filter(l => isCustomer(l) && inRange(l.closed_date, from, to) && (group === 'all' || isOffline(l) === (group === 'offline')))
+    .map(l => ({
+      name: l.name ?? '', company: l.company_name ?? '', email: l.email ?? '', source: l.lead_source ?? '', seatType: l.seat_type ?? '',
+      leadDate: l.lead_date ?? '', closedDate: l.closed_date ?? '', assigned: l.assigned_to ?? '',
+      seats: hoursToSeats(l.closed_hours ?? 0), mrr: l.mrr_value ?? 0, arr: annualContractValue(l.mrr_value ?? 0, l.one_time_revenue ?? 0),
+      offline: isOffline(l),
+    }))
+    .sort((a, b) => b.closedDate.localeCompare(a.closedDate))
+}
+
+export const fmtUSD =(n: number | null | undefined, d = 0) =>
   n === null || n === undefined || !isFinite(n) ? '—' : '$' + n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })
 export const fmtNum = (n: number | null | undefined, d = 0) =>
   n === null || n === undefined || !isFinite(n) ? '—' : n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })
