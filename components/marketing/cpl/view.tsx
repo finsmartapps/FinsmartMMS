@@ -121,7 +121,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
         <Kpi label="Cost per MQL" value={fmtUSD(S.cpl)} sub={`Programs only ${fmtUSD(S.programCpl)}`} tone="amber" />
         <Kpi label="Cost per SQL" value={fmtUSD(S.costPerSql)} sub={`Per meeting held ${fmtUSD(S.costPerMeeting)}`} tone="amber" />
         <Kpi label="New customers" value={fmtNum(S.customers)} sub={`${fmtNum(S.seats, 1)} seats · ${fmtUSD(S.arr)} ARR`} tone="emerald" />
-        <Kpi label="CAC · cost to win 1 customer" value={fmtUSD(S.cac)} sub="Customer Acquisition Cost = total spend ÷ new customers" tone="rose" />
+        <Kpi label="Customer Acquisition Cost" value={fmtUSD(S.cac)} sub="CAC = total spend ÷ new customers (cost to win 1 customer)" tone="rose" />
         <Kpi label="Program CAC" value={fmtUSD(S.programCac)} sub="Events, travel, tools, podcast only" />
         <Kpi label="Marketing CAC" value={fmtUSD(S.marketingCac)} sub="Programs + marketing team salaries" />
         <Kpi label="ARR per $1 spent" value={S.arrPerDollar === null ? '—' : S.arrPerDollar.toFixed(2) + 'x'} sub="New ARR ÷ total spend" tone="emerald" />
