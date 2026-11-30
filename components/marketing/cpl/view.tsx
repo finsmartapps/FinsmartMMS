@@ -167,7 +167,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
             <thead className="bg-slate-50 border-b border-slate-100">
               <tr>
                 <th className={th + ' text-left'}>Channel</th><th className={th}>Spend</th><th className={th}>MQL</th><th className={th}>Cost / MQL</th><th className={th}>SQL (booked)</th><th className={th}>Cost / SQL</th>
-                <th className={th}>Meetings held</th><th className={th}>Customers</th><th className={th} title="Customer Acquisition Cost = spend ÷ new customers">CAC</th><th className={th}>New ARR</th><th className={th}>ARR / $1</th>
+                <th className={th}>Meetings held</th><th className={th}>Customers</th><th className={th}>Seats</th><th className={th} title="Customer Acquisition Cost = spend ÷ new customers">CAC</th><th className={th}>Cost / seat</th><th className={th}>New ARR</th><th className={th}>ARR / $1</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
@@ -181,7 +181,9 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
                   <td className={td}>{fmtUSD(c.sqls ? c.total / c.sqls : null)}</td>
                   <td className={td}>{fmtNum(c.meetings)}</td>
                   <td className={td + ' text-emerald-700 font-semibold'}>{fmtNum(c.customers)}</td>
+                  <td className={td + ' font-semibold text-slate-700'}>{c.seats > 0 ? fmtNum(c.seats, 2) : '—'}</td>
                   <td className={td + ' font-bold text-rose-600'}>{fmtUSD(c.customers ? c.total / c.customers : null)}</td>
+                  <td className={td}>{fmtUSD(c.seats > 0 ? c.total / c.seats : null)}</td>
                   <td className={td}>{fmtUSD(c.arr)}</td>
                   <td className={td}>{c.total > 0 && c.arr > 0 ? (c.arr / c.total).toFixed(2) + 'x' : '—'}</td>
                 </tr>
@@ -192,7 +194,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
                 <td className="px-3 py-2.5 text-[11px] uppercase tracking-wider">Blended</td>
                 <td className={td}>{fmtUSD(S.spend.total)}</td><td className={td}>{fmtNum(S.leads)}</td><td className={td + ' text-amber-600'}>{fmtUSD(S.cpl)}</td>
                 <td className={td}>{fmtNum(S.sqls)}</td><td className={td}>{fmtUSD(S.costPerSql)}</td><td className={td}>{fmtNum(S.meetings)}</td>
-                <td className={td + ' text-emerald-700'}>{fmtNum(S.customers)}</td><td className={td + ' text-rose-600'}>{fmtUSD(S.cac)}</td>
+                <td className={td + ' text-emerald-700'}>{fmtNum(S.customers)}</td><td className={td}>{fmtNum(S.seats, 2)}</td><td className={td + ' text-rose-600'}>{fmtUSD(S.cac)}</td><td className={td}>{fmtUSD(S.costPerSeat)}</td>
                 <td className={td}>{fmtUSD(S.arr)}</td><td className={td}>{S.arrPerDollar === null ? '—' : S.arrPerDollar.toFixed(2) + 'x'}</td>
               </tr>
             </tfoot>
