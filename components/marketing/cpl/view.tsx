@@ -29,12 +29,14 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
   const [from, setFrom] = useState<string>(MONTH_KEYS[0])
   const [to, setTo] = useState<string>(MONTH_KEYS[MONTH_KEYS.length - 1])
   const [est, setEst] = useState(true)
+  const [margin, setMargin] = useState(60) // gross margin %, used for the profit-based payback
   const f = from <= to ? from : to
   const t = from <= to ? to : from
 
   const S = useMemo(() => summarize(leads, f, t, est), [leads, f, t, est])
   const M = useMemo(() => monthly(leads, f, t, est), [leads, f, t, est])
   const E = useMemo(() => eventRows(leads, f, t, est), [leads, f, t, est])
+  const paybackProfit = S.paybackMonths !== null && margin > 0 ? S.paybackMonths / (margin / 100) : null
   const fullPeriod = f === MONTH_KEYS[0] && t === MONTH_KEYS[MONTH_KEYS.length - 1]
 
   // ── CMO read: plain-language observations computed from the numbers ──
@@ -110,6 +112,11 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
           <input type="checkbox" checked={est} onChange={e => setEst(e.target.checked)} className="accent-indigo-600" />
           Include estimates (Jan–Mar and Dec salaries)
         </label>
+        <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+          Gross margin
+          <input type="number" min={1} max={100} value={margin} onChange={e => setMargin(Math.min(100, Math.max(1, Number(e.target.value) || 60)))}
+            className="w-16 text-sm border border-slate-200 rounded-lg px-2 py-1 bg-white" />%
+        </label>
         <span className="text-[11px] text-slate-400 basis-full">
           Spend: the workbook has actual spend for Jan–Nov only. Jan–Mar salaries are estimated at April&apos;s level (about {fmtUSD(31776)}) and December shows the salaries already scheduled in the workbook (about {fmtUSD(15183)}) with no programs yet. Untick the box for workbook actuals only ($316,656). Leads count by lead date, customers by closed date.
         </span>
@@ -127,7 +134,8 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
         <Kpi label="Marketing CAC" value={fmtUSD(S.marketingCac)} sub="Programs + marketing team salaries" />
         <Kpi label="ARR per $1 spent" value={S.arrPerDollar === null ? '—' : S.arrPerDollar.toFixed(2) + 'x'} sub="New ARR ÷ total spend" tone="emerald" />
         <Kpi label="Cost per seat" value={fmtUSD(S.costPerSeat)} sub="160 hrs = 1 seat" />
-        <Kpi label="CAC payback" value={S.paybackMonths === null ? '—' : S.paybackMonths.toFixed(1) + ' mo'} sub="CAC ÷ average MRR per new customer" tone={S.paybackMonths !== null && S.paybackMonths > 12 ? 'rose' : 'emerald'} />
+        <Kpi label="CAC payback (profit)" value={paybackProfit === null ? '—' : paybackProfit.toFixed(1) + ' mo'}
+          sub={`At ${margin}% gross margin · on revenue alone ${S.paybackMonths === null ? '—' : S.paybackMonths.toFixed(1) + ' mo'}`} tone={paybackProfit !== null && paybackProfit > 12 ? 'rose' : 'emerald'} />
         <Kpi label="Online vs offline" value={S.spend.total > 0 ? `${Math.round((S.spend.offline / S.spend.total) * 100)}% offline` : '—'} sub={`Events+travel ${fmtUSD(S.spend.offline)} · rest ${fmtUSD(S.spend.online)}`} />
       </div>
 
@@ -136,7 +144,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
         <span className="font-bold text-indigo-700">Quick guide · </span>
         <b>MQL</b> = every lead · <b>SQL</b> = a meeting was booked · <b>Meeting held</b> = the meeting took place · <b>Cost per MQL</b> = total spend ÷ MQLs ·
         <b> CAC (Customer Acquisition Cost)</b> = total spend ÷ new customers, i.e. what it costs to win one customer ·
-        <b> ARR</b> = yearly revenue (MRR × 12 + one-time) · <b>CAC payback</b> = CAC ÷ average monthly revenue per new customer, i.e. months to earn the CAC back.
+        <b> ARR</b> = yearly revenue (MRR × 12 + one-time) · <b>CAC payback</b> = months to earn the CAC back from a new customer&apos;s gross profit (average monthly revenue × gross margin; margin is set at the top, default 60%).
       </div>
 
       {/* CMO read */}
@@ -352,7 +360,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
           <li><b>Lead (MQL)</b> = every lead in MMS by lead date. <b>SQL</b> = Lead Status SQL, meaning a meeting was booked (same as the Funnel table and Marketing dashboard; for Event leads a successful meeting also makes it SQL). <b>Meeting held</b> = Successful Meeting ticked. Cost per SQL is per booked meeting; cost per meeting held is shown under it. <b>Customer</b> = Closed Won, counted once per email, by closed date. <b>New ARR</b> = MRR × 12 + one-time revenue.</li>
           <li><b>Cost per MQL (CPL)</b> = total spend ÷ MQLs (every lead is an MQL). <b>Programs-only</b> excludes salaries. <b>CAC</b> = total spend ÷ new customers (fully loaded). <b>Program CAC</b> uses programs only; <b>Marketing CAC</b> adds marketing-team salaries.</li>
           <li><b>Channel allocation:</b> program spend tagged to a channel stays there (events and travel → Event; callhippo, LinkedIn Navigator, Seamless, database → SSG; Semrush, podcast → Digital). Marketing-team salaries and shared tools (HubSpot, Zoom) are shared by lead volume. Sales-development salaries are shared by meetings held.</li>
-          <li><b>CAC payback</b> = CAC ÷ average MRR per new customer. It ignores delivery cost, so true gross-margin payback is longer.</li>
+          <li><b>CAC payback</b> = CAC ÷ (average MRR per new customer × gross margin). The gross margin is set at the top (default 60%); the revenue-only payback is shown beside it.</li>
           <li>Leads and customers are matched by period, not cohort: a customer closed in the period may have come from an earlier lead. Influencer / email promotion ($5K budget) and Google/LinkedIn ads ($30K budget) show no spend yet.</li>
           <li>Spend data is a snapshot of the workbook. To refresh it, send the updated workbook and ask for “update CPL data”.</li>
         </ul>
