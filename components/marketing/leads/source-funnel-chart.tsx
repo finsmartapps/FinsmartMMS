@@ -269,7 +269,7 @@ export default function SourceFunnelChart({ leads }: { leads: LeadLite[] }) {
                   <table className="w-full text-xs">
                     <thead className="sticky top-0 bg-slate-50 border-b border-slate-100">
                       <tr>
-                        {['#', 'Name', 'Company', 'Type', 'MRR', 'One-time', 'ACV', 'Assigned'].map(h => (
+                        {['#', 'Name', 'Company', 'Type', 'MRR', 'One-time', 'ARR', 'Assigned'].map(h => (
                           <th key={h} className="px-4 py-2.5 text-left font-bold text-slate-500 uppercase tracking-wider whitespace-nowrap">{h}</th>
                         ))}
                       </tr>

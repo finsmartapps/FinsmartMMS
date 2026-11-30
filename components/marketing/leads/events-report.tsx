@@ -56,7 +56,7 @@ export default function EventsReport({ leads }: { leads: Lead[] }) {
                 <th className="text-right font-bold uppercase tracking-wider py-2 px-3">Lead→SQL</th>
                 <th className="text-right font-bold uppercase tracking-wider py-2 px-3">Deals</th>
                 <th className="text-right font-bold uppercase tracking-wider py-2 px-3">Seats</th>
-                <th className="text-right font-bold uppercase tracking-wider py-2 px-3">Revenue (ACV)</th>
+                <th className="text-right font-bold uppercase tracking-wider py-2 px-3">Revenue (ARR)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
@@ -116,7 +116,7 @@ function SeatsModal({ event, leads, onClose }: { event: string; leads: Lead[]; o
         <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-emerald-500 via-teal-600 to-cyan-700">
           <div>
             <p className="text-sm font-extrabold text-white">{event} — Closed Won</p>
-            <p className="text-[11px] text-white/75">{leads.length} deal{leads.length === 1 ? '' : 's'} · {formatSeats(seats)} seats · ACV {formatUSD(acv)}</p>
+            <p className="text-[11px] text-white/75">{leads.length} deal{leads.length === 1 ? '' : 's'} · {formatSeats(seats)} seats · ARR {formatUSD(acv)}</p>
           </div>
           <button onClick={onClose} className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors" aria-label="Close"><X className="h-4 w-4 text-white" /></button>
         </div>
@@ -127,7 +127,7 @@ function SeatsModal({ event, leads, onClose }: { event: string; leads: Lead[]; o
             <table className="w-full text-xs">
               <thead className="sticky top-0 bg-slate-50 border-b border-slate-100">
                 <tr>
-                  {['#', 'Name', 'Company', 'Type', 'Seats', 'MRR', 'One-time', 'ACV', 'Assigned'].map(h => (
+                  {['#', 'Name', 'Company', 'Type', 'Seats', 'MRR', 'One-time', 'ARR', 'Assigned'].map(h => (
                     <th key={h} className="px-4 py-2.5 text-left font-bold text-slate-500 uppercase tracking-wider whitespace-nowrap">{h}</th>
                   ))}
                 </tr>

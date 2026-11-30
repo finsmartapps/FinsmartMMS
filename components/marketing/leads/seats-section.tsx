@@ -228,7 +228,7 @@ export default function SeatsSection({ won, seatsTarget }: Props) {
           label="One-time"       value={formatUSD(oneTime)}   foot="one-time revenue"
           onClick={() => setShowModal(true)} />
         <StatCard icon={Sparkles}   gradient="from-amber-500 via-orange-600 to-rose-600"    glow="glow-amber"
-          label="ACV Closed"     value={formatUSD(acv)}       foot="MRR × 12 + one-time"
+          label="ARR Closed"     value={formatUSD(acv)}       foot="MRR × 12 + one-time"
           onClick={() => setShowModal(true)} />
       </div>
 
@@ -436,7 +436,7 @@ function DealsModal({ deals, rangeLabel, totals, onClose }: {
             { label: 'Total Seats', value: formatSeats(totals.seats) },
             { label: 'MRR',         value: formatUSD(totals.mrr)     },
             { label: 'One-time',    value: formatUSD(totals.oneTime) },
-            { label: 'ACV',         value: formatUSD(totals.acv)     },
+            { label: 'ARR',         value: formatUSD(totals.acv)     },
           ].map(({ label, value }) => (
             <div key={label} className="px-5 py-3 text-center">
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{label}</p>
@@ -453,7 +453,7 @@ function DealsModal({ deals, rangeLabel, totals, onClose }: {
             <table className="w-full text-xs">
               <thead className="sticky top-0 bg-slate-50 border-b border-slate-100">
                 <tr>
-                  {['#', 'Name', 'Company', 'Closed Date', 'Seats', 'MRR', 'One-time', 'ACV', 'Assigned', 'Service'].map(h => (
+                  {['#', 'Name', 'Company', 'Closed Date', 'Seats', 'MRR', 'One-time', 'ARR', 'Assigned', 'Service'].map(h => (
                     <th key={h} className="px-4 py-2.5 text-left font-bold text-slate-500 uppercase tracking-wider whitespace-nowrap">{h}</th>
                   ))}
                 </tr>

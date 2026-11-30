@@ -174,7 +174,7 @@ export default async function DashboardPage() {
           { label: 'Total Leads',   value: leads.length,     sub: 'all-time in system' },
           { label: 'Customers',     value: actualCustomers,  sub: 'closed with revenue' },
           { label: 'Annual ARR',    value: formatCurrency(targets.annual_arr),  sub: 'target' },
-          { label: 'ACV Pipeline',  value: formatCurrency(actualMrr * 12),  sub: 'MRR × 12 (closed)' },
+          { label: 'ARR Pipeline',  value: formatCurrency(actualMrr * 12),  sub: 'MRR × 12 (closed)' },
         ].map(s => (
           <div key={s.label} className="rounded-2xl bg-white ring-1 ring-slate-100 px-5 py-4">
             <p className="text-2xl font-extrabold text-slate-800 tabular-nums">{s.value}</p>

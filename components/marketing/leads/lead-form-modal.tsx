@@ -239,7 +239,7 @@ export default function LeadFormModal({
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm bg-emerald-50/60 rounded-xl px-4 py-3 ring-1 ring-emerald-100">
               <span className="text-slate-500">Deal summary</span>
               <span className="font-bold text-emerald-700">{formatSeats(hoursToSeats(Number(f.closed_hours) || 0))} seats</span>
-              <span className="font-bold text-emerald-700">ACV {formatUSD(annualContractValue(Number(f.mrr_value) || 0, Number(f.one_time_revenue) || 0))}</span>
+              <span className="font-bold text-emerald-700">ARR {formatUSD(annualContractValue(Number(f.mrr_value) || 0, Number(f.one_time_revenue) || 0))}</span>
               {f.lead_stage !== CLOSED_WON_STAGE && (
                 <span className="text-[11px] font-semibold text-amber-600">⚠ Counts in stats only when Stage = “Closed Won”</span>
               )}
