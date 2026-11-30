@@ -18,7 +18,7 @@ export interface CplLead {
   name: string | null
 }
 
-export const MONTH_KEYS = ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'] as const
+export const MONTH_KEYS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12', '2027-01', '2027-02', '2027-03'] as const
 export const CHANNELS: Channel3[] = ['Digital', 'Event', 'SSG']
 
 // MMS "Data Source" (event name on the lead) -> event name used in the expense ledger.
@@ -61,7 +61,7 @@ export interface Summary {
   channels: ChannelStats[]
 }
 
-// includeEst: add the estimated Jan-Mar salaries (the workbook has no salary data before April).
+// includeEst: add the scheduled Dec-Mar salaries and tools (not yet paid; the workbook's full-year estimate).
 export function spendInRange(from: string, to: string, includeEst = true): SpendRow[] {
   return SPEND_ROWS.filter(r => r.m >= from && r.m <= to && (includeEst || !r.est))
 }

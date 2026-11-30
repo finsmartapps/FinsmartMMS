@@ -81,7 +81,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
   }, [])
   const budgetTotal = budget.reduce((s, r) => ({ b: s.b + r.b, a: s.a + r.a, bfy: s.bfy + r.bfy, afy: s.afy + r.afy }), { b: 0, a: 0, bfy: 0, afy: 0 })
 
-  // Spend by head and month, Jan–Dec (estimates follow the tick box above)
+  // Spend by head and month, Apr–Mar (scheduled Dec–Mar costs follow the tick box above)
   const matrix = useMemo(() => {
     const heads = ['People', 'Events', 'Travel', 'Podcast & Virtual', 'Tools']
     const cell = (h: string, m: string) => SPEND_ROWS.filter(r => r.head === h && r.m === m && (est || !r.est)).reduce((s, r) => s + r.usd, 0)
@@ -107,10 +107,11 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
         <select value={to} onChange={e => setTo(e.target.value)} className="text-sm border border-slate-200 rounded-lg px-3 py-1.5 bg-white">
           {MONTH_KEYS.map(k => <option key={k} value={k}>{monthLabel(k)}</option>)}
         </select>
-        {!fullPeriod && <button onClick={() => { setFrom(MONTH_KEYS[0]); setTo(MONTH_KEYS[MONTH_KEYS.length - 1]) }} className="text-xs font-semibold text-indigo-600 hover:underline">Reset to Jan–Dec 26</button>}
+        {<button onClick={() => { setFrom(MONTH_KEYS[0]); setTo('2026-11') }} className="text-xs font-semibold text-indigo-600 hover:underline">Actual to date (Apr–Nov 26)</button>}
+        {!fullPeriod && <button onClick={() => { setFrom(MONTH_KEYS[0]); setTo(MONTH_KEYS[MONTH_KEYS.length - 1]) }} className="text-xs font-semibold text-indigo-600 hover:underline">Full year Apr 26–Mar 27</button>}
         <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 cursor-pointer">
           <input type="checkbox" checked={est} onChange={e => setEst(e.target.checked)} className="accent-indigo-600" />
-          Include estimates (Jan–Mar and Dec salaries)
+          Include scheduled Dec–Mar costs
         </label>
         <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
           Gross margin
@@ -118,7 +119,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
             className="w-16 text-sm border border-slate-200 rounded-lg px-2 py-1 bg-white" />%
         </label>
         <span className="text-[11px] text-slate-400 basis-full">
-          Spend: the workbook has actual spend for Jan–Nov only. Jan–Mar salaries are estimated at April&apos;s level (about {fmtUSD(31776)}) and December shows the salaries already scheduled in the workbook (about {fmtUSD(15183)}) with no programs yet. Untick the box for workbook actuals only ($316,656). Leads count by lead date, customers by closed date.
+          Financial year Apr 26–Mar 27, as in the workbook. Actual spend exists to Nov 26 ($316,656). Dec–Mar show only salaries and tools already scheduled in the workbook (about {fmtUSD(67110)}), with no programs or leads yet, so cost per MQL and CAC read high for the full year. Use &quot;Actual to date&quot; for a like-for-like view, or untick the box to drop the scheduled costs. Leads count by lead date, customers by closed date.
         </span>
       </div>
 
@@ -323,7 +324,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
 
       {/* Month by month */}
       <Panel icon={CalendarDays} title="Spend by month" accent="indigo" noPad
-        caption={`${monthLabel(f)} – ${monthLabel(t)} (follows the period above) · italic = estimate (Jan–Mar salaries at April's level, Dec = scheduled salaries)`}>
+        caption={`${monthLabel(f)} – ${monthLabel(t)} (follows the period above) · italic = scheduled, not yet paid (Dec–Mar salaries and tools)`}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 border-b border-slate-100">
@@ -348,14 +349,14 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
           </table>
         </div>
         <p className="px-5 py-3 text-[11px] text-slate-400 border-t border-slate-100">
-          The workbook&apos;s budget year runs Apr 26–Mar 27, so the budget table above starts in April. The Jan–Mar figures here are real event costs paid early (about $47.6K, mostly SNH and Xerocon booths) and are already inside the workbook&apos;s Apr–Nov actual of $316,655.
+          April includes about $47.6K of event costs paid early in Jan–Mar (mostly SNH and Xerocon booths), exactly as in the workbook&apos;s Apr–Nov actual of $316,655. Dec–Mar italics are the scheduled salaries and tools behind the workbook&apos;s full-year estimate of $383,765.
         </p>
       </Panel>
 
       {/* Definitions */}
       <Panel icon={BookOpen} title="Definitions and assumptions" accent="indigo" caption="How every number is calculated">
         <ul className="space-y-1.5 text-[12.5px] text-slate-600 leading-relaxed list-disc pl-5">
-          <li><b>Spend</b> comes from the Budget vs Actuals workbook: people cost from the People cost tab (INR ÷ 92), event, travel and podcast actuals from the expense ledger, tools from the Tools lines (spread evenly across months because the ledger has no monthly split). Rows marked “Ignore” and personal expenses are excluded. Actuals tie to the workbook ($316,655 for Jan–Nov 26). The workbook has no salaries before April, so Jan–Mar salaries are an estimate at the April level; December shows scheduled salaries only until its programs and tools are booked (both switchable above).</li>
+          <li><b>Spend</b> comes from the Budget vs Actuals workbook: people cost from the People cost tab (INR ÷ 92), event, travel and podcast actuals from the expense ledger, tools from the Tools lines (spread evenly across months because the ledger has no monthly split). Rows marked “Ignore” and personal expenses are excluded. Actuals tie to the workbook ($316,655 for Apr–Nov 26, with the Jan–Mar early-paid event costs counted in April; $383,765 for the full year incl. scheduled costs). Dec–Mar show only costs already scheduled in the workbook (salaries and tools); programs for those months are not booked yet. The scheduled costs can be switched off above.</li>
           <li><b>Cost layers:</b> Programs (events, travel, tools, podcast) · Marketing team (content, SEO, social, design, CRM, database, marketing head) · Sales-development team (BDRs, tele-callers, Nathan).</li>
           <li><b>Lead (MQL)</b> = every lead in MMS by lead date. <b>SQL</b> = Lead Status SQL, meaning a meeting was booked (same as the Funnel table and Marketing dashboard; for Event leads a successful meeting also makes it SQL). <b>Meeting held</b> = Successful Meeting ticked. Cost per SQL is per booked meeting; cost per meeting held is shown under it. <b>Customer</b> = Closed Won, counted once per email, by closed date. <b>New ARR</b> = MRR × 12 + one-time revenue.</li>
           <li><b>Cost per MQL (CPL)</b> = total spend ÷ MQLs (every lead is an MQL). <b>Programs-only</b> excludes salaries. <b>CAC</b> = total spend ÷ new customers (fully loaded). <b>Program CAC</b> uses programs only; <b>Marketing CAC</b> adds marketing-team salaries.</li>
