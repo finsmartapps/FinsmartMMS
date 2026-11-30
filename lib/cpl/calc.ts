@@ -17,7 +17,7 @@ export interface CplLead {
   name: string | null
 }
 
-export const MONTH_KEYS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'] as const
+export const MONTH_KEYS = ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'] as const
 export const CHANNELS: Channel3[] = ['Digital', 'Event', 'SSG']
 
 // MMS "Data Source" (event name on the lead) -> event name used in the expense ledger.
@@ -57,14 +57,15 @@ export interface Summary {
   channels: ChannelStats[]
 }
 
-export function spendInRange(from: string, to: string): SpendRow[] {
-  return SPEND_ROWS.filter(r => (r.m === 'pre' ? from === MONTH_KEYS[0] : r.m >= from && r.m <= to))
+// includeEst: add the estimated Jan-Mar salaries (the workbook has no salary data before April).
+export function spendInRange(from: string, to: string, includeEst = true): SpendRow[] {
+  return SPEND_ROWS.filter(r => r.m >= from && r.m <= to && (includeEst || !r.est))
 }
 
 function inRange(d: string | null, from: string, to: string) { const k = ym(d); return k >= from && k <= to }
 
-export function summarize(leads: CplLead[], from: string, to: string): Summary {
-  const rows = spendInRange(from, to)
+export function summarize(leads: CplLead[], from: string, to: string, includeEst = true): Summary {
+  const rows = spendInRange(from, to, includeEst)
   const L = leads.filter(l => inRange(l.lead_date, from, to))
   const C = leads.filter(l => isCustomer(l) && inRange(l.closed_date, from, to))
 
@@ -124,10 +125,10 @@ export function summarize(leads: CplLead[], from: string, to: string): Summary {
 
 export interface MonthPoint { key: string; label: string; program: number; marketing: number; sales: number; spend: number; leads: number; customers: number; arr: number; cpl: number | null; cac: number | null }
 
-export function monthly(leads: CplLead[], from: string, to: string): MonthPoint[] {
+export function monthly(leads: CplLead[], from: string, to: string, includeEst = true): MonthPoint[] {
   const keys: string[] = MONTH_KEYS.filter(m => m >= from && m <= to)
-  return keys.map((k, i) => {
-    const rows = SPEND_ROWS.filter(r => r.m === k || (r.m === 'pre' && i === 0 && from === MONTH_KEYS[0]))
+  return keys.map(k => {
+    const rows = SPEND_ROWS.filter(r => r.m === k && (includeEst || !r.est))
     const program = rows.filter(r => r.layer === 'program').reduce((s, r) => s + r.usd, 0)
     const marketing = rows.filter(r => r.layer === 'marketing_people').reduce((s, r) => s + r.usd, 0)
     const sales = rows.filter(r => r.layer === 'sales_people').reduce((s, r) => s + r.usd, 0)
@@ -136,7 +137,7 @@ export function monthly(leads: CplLead[], from: string, to: string): MonthPoint[
     const C = leads.filter(l => isCustomer(l) && ym(l.closed_date) === k)
     const custs = new Set(C.map(l => (l.email || l.name || '').toLowerCase())).size
     return {
-      key: k, label: new Date(k + '-01T00:00:00').toLocaleDateString('en-US', { month: 'short' }) + (i === 0 && from === MONTH_KEYS[0] ? '*' : ''),
+      key: k, label: new Date(k + '-01T00:00:00').toLocaleDateString('en-US', { month: 'short' }),
       program, marketing, sales, spend, leads: L.length, customers: custs,
       arr: C.reduce((s, l) => s + annualContractValue(l.mrr_value ?? 0, l.one_time_revenue ?? 0), 0),
       cpl: div(spend, L.length), cac: div(spend, custs),
@@ -152,8 +153,8 @@ export interface EventRow {
 
 // Event economics. Ledger events carry direct spend (booth, tickets, travel tagged to the event). Spend tagged "General"
 // (shared team hotels, trips, gifts) is spread over events in proportion to their direct spend.
-export function eventRows(leads: CplLead[], from: string, to: string): { rows: EventRow[]; general: number } {
-  const rows = spendInRange(from, to).filter(r => r.head === 'Events' || r.head === 'Travel')
+export function eventRows(leads: CplLead[], from: string, to: string, includeEst = true): { rows: EventRow[]; general: number } {
+  const rows = spendInRange(from, to, includeEst).filter(r => r.head === 'Events' || r.head === 'Travel')
   const direct = new Map<string, number>()
   let general = 0
   for (const r of rows) {

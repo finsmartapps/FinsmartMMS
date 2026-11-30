@@ -27,12 +27,13 @@ const td = 'px-3 py-2.5 text-right tabular-nums whitespace-nowrap'
 export default function CplView({ leads }: { leads: CplLead[] }) {
   const [from, setFrom] = useState<string>(MONTH_KEYS[0])
   const [to, setTo] = useState<string>(MONTH_KEYS[MONTH_KEYS.length - 1])
+  const [est, setEst] = useState(true)
   const f = from <= to ? from : to
   const t = from <= to ? to : from
 
-  const S = useMemo(() => summarize(leads, f, t), [leads, f, t])
-  const M = useMemo(() => monthly(leads, f, t), [leads, f, t])
-  const E = useMemo(() => eventRows(leads, f, t), [leads, f, t])
+  const S = useMemo(() => summarize(leads, f, t, est), [leads, f, t, est])
+  const M = useMemo(() => monthly(leads, f, t, est), [leads, f, t, est])
+  const E = useMemo(() => eventRows(leads, f, t, est), [leads, f, t, est])
   const fullPeriod = f === MONTH_KEYS[0] && t === MONTH_KEYS[MONTH_KEYS.length - 1]
 
   // ── CMO read: plain-language observations computed from the numbers ──
@@ -92,8 +93,14 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
         <select value={to} onChange={e => setTo(e.target.value)} className="text-sm border border-slate-200 rounded-lg px-3 py-1.5 bg-white">
           {MONTH_KEYS.map(k => <option key={k} value={k}>{monthLabel(k)}</option>)}
         </select>
-        {!fullPeriod && <button onClick={() => { setFrom(MONTH_KEYS[0]); setTo(MONTH_KEYS[MONTH_KEYS.length - 1]) }} className="text-xs font-semibold text-indigo-600 hover:underline">Reset to Apr–Nov 26</button>}
-        <span className="text-[11px] text-slate-400">Spend ties to the workbook ($316,655 for Apr–Nov 26, including Jan–Mar prepaid event costs in the first month). Leads count by lead date, customers by closed date.</span>
+        {!fullPeriod && <button onClick={() => { setFrom(MONTH_KEYS[0]); setTo(MONTH_KEYS[MONTH_KEYS.length - 1]) }} className="text-xs font-semibold text-indigo-600 hover:underline">Reset to Jan–Nov 26</button>}
+        <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 cursor-pointer">
+          <input type="checkbox" checked={est} onChange={e => setEst(e.target.checked)} className="accent-indigo-600" />
+          Include estimated Jan–Mar salaries
+        </label>
+        <span className="text-[11px] text-slate-400 basis-full">
+          Spend: the workbook has actual salaries only from April, so Jan–Mar salaries are estimated at the April run-rate (about {fmtUSD(31776)}). Untick the box for workbook actuals only ($316,656 for Jan–Nov). Leads count by lead date, customers by closed date.
+        </span>
       </div>
 
       {/* KPIs */}
@@ -187,8 +194,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
               </ComposedChart>
             </ResponsiveContainer>
           </div>
-          {M[0]?.label.endsWith('*') && <p className="text-[11px] text-slate-400 mt-1">* first month includes Jan–Mar 2026 prepaid event costs.</p>}
-        </Panel>
+                </Panel>
 
         <Panel icon={Target} title="Customers won and CAC by month" accent="emerald" caption="Bars = customers closed · line = fully-loaded CAC (right axis, months with a close)">
           <div style={{ height: 280 }}>
@@ -282,7 +288,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
       {/* Definitions */}
       <Panel icon={BookOpen} title="Definitions and assumptions" accent="indigo" caption="How every number is calculated">
         <ul className="space-y-1.5 text-[12.5px] text-slate-600 leading-relaxed list-disc pl-5">
-          <li><b>Spend</b> comes from the Budget vs Actuals workbook: people cost from the People cost tab (INR ÷ 92), event, travel and podcast actuals from the expense ledger, tools from the Tools lines (spread evenly across months because the ledger has no monthly split). Rows marked “Ignore” and personal expenses are excluded. Total ties to the workbook ($316,655 for Apr–Nov 26).</li>
+          <li><b>Spend</b> comes from the Budget vs Actuals workbook: people cost from the People cost tab (INR ÷ 92), event, travel and podcast actuals from the expense ledger, tools from the Tools lines (spread evenly across months because the ledger has no monthly split). Rows marked “Ignore” and personal expenses are excluded. Actuals tie to the workbook ($316,655 for Jan–Nov 26). The workbook has no salaries before April, so Jan–Mar salaries are an estimate at the April run-rate (switchable above).</li>
           <li><b>Cost layers:</b> Programs (events, travel, tools, podcast) · Marketing team (content, SEO, social, design, CRM, database, marketing head) · Sales-development team (BDRs, tele-callers, Nathan).</li>
           <li><b>Lead (MQL)</b> = every lead in MMS by lead date. <b>SQL</b> = status SQL, Opportunity or Customer (for Event leads a successful meeting also makes it SQL). <b>Customer</b> = Closed Won, counted once per email, by closed date. <b>New ARR</b> = MRR × 12 + one-time revenue.</li>
           <li><b>CPL</b> = total spend ÷ leads. <b>Program CPL</b> excludes salaries. <b>CAC</b> = total spend ÷ new customers (fully loaded). <b>Program CAC</b> uses programs only; <b>Marketing CAC</b> adds marketing-team salaries.</li>
