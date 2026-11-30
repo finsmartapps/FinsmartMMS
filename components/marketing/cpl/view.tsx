@@ -84,10 +84,11 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
     const heads = ['People', 'Events', 'Travel', 'Podcast & Virtual', 'Tools']
     const cell = (h: string, m: string) => SPEND_ROWS.filter(r => r.head === h && r.m === m && (est || !r.est)).reduce((s, r) => s + r.usd, 0)
     const isEst = (h: string, m: string) => est && SPEND_ROWS.some(r => r.head === h && r.m === m && r.est)
-    const rows = heads.map(h => ({ h, vals: MONTH_KEYS.map(m => ({ v: cell(h, m), e: isEst(h, m) })) }))
-    const totals = MONTH_KEYS.map((_, i) => rows.reduce((s, r) => s + r.vals[i].v, 0))
-    return { rows, totals }
-  }, [est])
+    const keys = MONTH_KEYS.filter(m => m >= f && m <= t)
+    const rows = heads.map(h => ({ h, vals: keys.map(m => ({ v: cell(h, m), e: isEst(h, m) })) }))
+    const totals = keys.map((_, i) => rows.reduce((s, r) => s + r.vals[i].v, 0))
+    return { keys, rows, totals }
+  }, [est, f, t])
 
   return (
     <div className="space-y-6">
@@ -313,12 +314,12 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
       </Panel>
 
       {/* Month by month */}
-      <Panel icon={CalendarDays} title="Spend by month, January to December" accent="indigo" noPad
-        caption="Actual spend by head from the workbook ledger · italic = estimate (Jan–Mar salaries at April's level, Dec = scheduled salaries)">
+      <Panel icon={CalendarDays} title="Spend by month" accent="indigo" noPad
+        caption={`${monthLabel(f)} – ${monthLabel(t)} (follows the period above) · italic = estimate (Jan–Mar salaries at April's level, Dec = scheduled salaries)`}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 border-b border-slate-100">
-              <tr><th className={th + ' text-left'}>Head</th>{MONTH_KEYS.map(m => <th key={m} className={th}>{monthLabel(m)}</th>)}<th className={th}>Total</th></tr>
+              <tr><th className={th + ' text-left'}>Head</th>{matrix.keys.map(m => <th key={m} className={th}>{monthLabel(m)}</th>)}<th className={th}>Total</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
               {matrix.rows.map(r => (
