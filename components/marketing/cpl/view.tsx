@@ -65,33 +65,40 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
   const paybackProfit = S.paybackMonths !== null && margin > 0 ? S.paybackMonths / (margin / 100) : null
   const fullPeriod = f === MONTH_KEYS[0] && t === MONTH_KEYS[MONTH_KEYS.length - 1]
 
-  // ── CMO read: plain-language observations computed from the numbers ──
+  // ── CMO read: plain-language observations computed from the numbers (online vs offline) ──
   const insights = useMemo(() => {
     const out: { tone: 'good' | 'bad' | 'info'; text: string }[] = []
-    const ch = S.channels
-    const withCust = ch.filter(c => c.customers > 0 && c.total > 0)
-    if (withCust.length > 1) {
-      const best = [...withCust].sort((a, b) => a.total / a.customers - b.total / b.customers)[0]
-      const worst = [...withCust].sort((a, b) => b.total / b.customers - a.total / a.customers)[0]
-      out.push({ tone: 'info', text: `${best.channel} is the cheapest way to win a customer (${fmtUSD(best.total / best.customers)} CAC); ${worst.channel} is the most expensive (${fmtUSD(worst.total / worst.customers)}).` })
+    const on = OO.online, off = OO.offline
+    const pb = (g: GroupStats) => (g.cac !== null && g.avgMrr > 0 && margin > 0 ? g.cac / (g.avgMrr * (margin / 100)) : null)
+    if (on.cac !== null && off.cac !== null) {
+      const cheap = on.cac <= off.cac ? ['Online', on, 'Offline', off] as const : ['Offline', off, 'Online', on] as const
+      out.push({ tone: 'info', text: `${cheap[0]} wins customers more cheaply: ${fmtUSD(cheap[1].cac)} per customer against ${fmtUSD(cheap[3].cac)} for ${cheap[2]} (${(cheap[3].cac! / Math.max(cheap[1].cac!, 1)).toFixed(1)}x more).` })
     }
-    const ev = ch.find(c => c.channel === 'Event')
-    if (ev && S.spend.total > 0) {
-      const share = (ev.total / S.spend.total) * 100
-      const arrShare = S.arr > 0 ? (ev.arr / S.arr) * 100 : 0
-      out.push({ tone: arrShare < share ? 'bad' : 'good', text: `Events absorb ${share.toFixed(0)}% of all spend but bring ${arrShare.toFixed(0)}% of new ARR. ${fmtUSD(ev.total)} buys ${fmtNum(ev.leads)} leads (${fmtUSD(ev.total / Math.max(ev.leads, 1))} each).` })
+    if (OO.total > 0 && (on.arr + off.arr) > 0) {
+      const offShare = (off.spend / OO.total) * 100, offArr = (off.arr / (on.arr + off.arr)) * 100
+      out.push({ tone: offArr < offShare ? 'bad' : 'good', text: `Offline takes ${offShare.toFixed(0)}% of spend (${fmtUSD(off.spend)}) and brings ${offArr.toFixed(0)}% of new ARR (${fmtUSD(off.arr)}). Online takes ${(100 - offShare).toFixed(0)}% of spend for ${(100 - offArr).toFixed(0)}% of ARR.` })
+    }
+    if (on.mqls > 0 && off.mqls > 0) {
+      const onRate = (on.meetings / on.mqls) * 100, offRate = (off.meetings / off.mqls) * 100
+      out.push({ tone: 'info', text: `Offline gives more leads for less (${fmtUSD(off.cpl)} vs ${fmtUSD(on.cpl)} per MQL) but fewer of them turn into meetings: ${offRate.toFixed(0)}% of offline MQLs reach a held meeting against ${onRate.toFixed(0)}% online. Cost per meeting held: offline ${fmtUSD(off.costPerMeeting)}, online ${fmtUSD(on.costPerMeeting)}.` })
+    }
+    const bookedHeld = (g: GroupStats) => (g.sqls > 0 ? (g.meetings / g.sqls) * 100 : null)
+    if (bookedHeld(on) !== null && bookedHeld(off) !== null) {
+      out.push({ tone: 'info', text: `Booked meetings that actually take place: ${bookedHeld(on)!.toFixed(0)}% online and ${bookedHeld(off)!.toFixed(0)}% offline. The rest are no-shows, cancellations, reschedules or not yet recorded.` })
     }
     const zero = E.rows.filter(r => r.total >= 2000 && r.customers === 0)
     if (zero.length) {
       const sp = zero.reduce((s, r) => s + r.total, 0)
-      out.push({ tone: 'bad', text: `${zero.length} event${zero.length > 1 ? 's' : ''} with $2K+ spend have no customer yet (${fmtUSD(sp)} in total): ${zero.slice(0, 4).map(r => r.event).join(', ')}${zero.length > 4 ? '…' : ''}.` })
+      out.push({ tone: 'bad', text: `${zero.length} offline event${zero.length > 1 ? 's' : ''} with $2K+ spend ha${zero.length > 1 ? 've' : 's'} no customer yet (${fmtUSD(sp)} in total): ${zero.slice(0, 4).map(r => r.event).join(', ')}${zero.length > 4 ? '…' : ''}.` })
     }
     const winners = E.rows.filter(r => r.arr > 0 && r.arrPerDollar !== null).sort((a, b) => (b.arrPerDollar ?? 0) - (a.arrPerDollar ?? 0))
     if (winners[0]) out.push({ tone: 'good', text: `Best event return: ${winners[0].event} — ${fmtUSD(winners[0].arr)} ARR on ${fmtUSD(winners[0].total)} spend (${(winners[0].arrPerDollar ?? 0).toFixed(1)}x).` })
-    if (S.paybackMonths !== null) out.push({ tone: S.paybackMonths <= 12 ? 'good' : 'bad', text: `Blended CAC of ${fmtUSD(S.cac)} is recovered in ~${S.paybackMonths.toFixed(1)} months of MRR (average new customer pays ${fmtUSD(S.mrr / Math.max(S.customers, 1))}/month, before delivery cost).` })
-    if (S.spend.total > 0) out.push({ tone: 'info', text: `Each $1 of marketing & sales-development spend has produced ${(S.arrPerDollar ?? 0).toFixed(2)} of new ARR. Team salaries are ${(((S.spend.marketing + S.spend.sales) / S.spend.total) * 100).toFixed(0)}% of the cost base, programs ${((S.spend.program / S.spend.total) * 100).toFixed(0)}%.` })
+    if (pb(on) !== null || pb(off) !== null) {
+      out.push({ tone: [pb(on), pb(off)].some(v => v !== null && v > 12) ? 'bad' : 'good', text: `CAC payback on profit at ${margin}% gross margin: online ${pb(on) === null ? '—' : pb(on)!.toFixed(1) + ' months'}, offline ${pb(off) === null ? '—' : pb(off)!.toFixed(1) + ' months'} (under 12 is healthy).` })
+    }
+    if (S.spend.total > 0) out.push({ tone: 'info', text: `Each $1 spent has produced ${(S.arrPerDollar ?? 0).toFixed(2)} of new ARR overall: online ${(on.arrPerDollar ?? 0).toFixed(2)}x, offline ${(off.arrPerDollar ?? 0).toFixed(2)}x.` })
     return out
-  }, [S, E])
+  }, [OO, E, S, margin])
 
   const heads = Object.entries(S.spend.byHead).sort((a, b) => b[1] - a[1])
   const maxHead = Math.max(...heads.map(h => h[1]), 1)
