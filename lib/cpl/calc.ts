@@ -186,6 +186,42 @@ export function eventRows(leads: CplLead[], from: string, to: string, includeEst
   return { rows: out, general }
 }
 
+// ── Online vs offline split (matches the workbook's "Summary by Spend Type") ──
+// Offline = Event + Referral leads, funded by Events + Travel spend. Online = every other lead source, funded by
+// People + Podcast & Virtual + Tools spend.
+export const OFFLINE_SOURCES = ['event', 'referral']
+export const ONLINE_SOURCES_LABEL = 'Webinar · Organic · Direct · Sales Self Generated · LinkedIn · Email · Meta Ads · Calling · Social Media'
+export const OFFLINE_SOURCES_LABEL = 'Event · Referral'
+const isOffline = (l: CplLead) => OFFLINE_SOURCES.includes((l.lead_source ?? '').trim().toLowerCase())
+
+export interface GroupStats {
+  spend: number; mqls: number; sqls: number; meetings: number; customers: number; seats: number; arr: number; mrr: number
+  cpl: number | null; costPerSql: number | null; costPerMeeting: number | null; cac: number | null
+  arrPerDollar: number | null; costPerSeat: number | null; avgMrr: number
+}
+
+export function onlineOffline(leads: CplLead[], from: string, to: string, includeEst = true): { online: GroupStats; offline: GroupStats; total: number } {
+  const rows = spendInRange(from, to, includeEst)
+  const offSpend = rows.filter(r => r.head === 'Events' || r.head === 'Travel').reduce((s, r) => s + r.usd, 0)
+  const onSpend = rows.filter(r => r.head !== 'Events' && r.head !== 'Travel').reduce((s, r) => s + r.usd, 0)
+  const L = leads.filter(l => inRange(l.lead_date, from, to))
+  const C = leads.filter(l => isCustomer(l) && inRange(l.closed_date, from, to))
+  const build = (off: boolean, spend: number): GroupStats => {
+    const gl = L.filter(l => isOffline(l) === off), gc = C.filter(l => isOffline(l) === off)
+    const customers = new Set(gc.map(l => (l.email || l.name || '').toLowerCase())).size
+    const arr = gc.reduce((s, l) => s + annualContractValue(l.mrr_value ?? 0, l.one_time_revenue ?? 0), 0)
+    const mrr = gc.reduce((s, l) => s + (l.mrr_value ?? 0), 0)
+    const seats = gc.reduce((s, l) => s + hoursToSeats(l.closed_hours ?? 0), 0)
+    const sqls = gl.filter(isSqlLead).length, meetings = gl.filter(hadMeeting).length
+    return {
+      spend, mqls: gl.length, sqls, meetings, customers, seats, arr, mrr,
+      cpl: div(spend, gl.length), costPerSql: div(spend, sqls), costPerMeeting: div(spend, meetings), cac: div(spend, customers),
+      arrPerDollar: div(arr, spend), costPerSeat: div(spend, seats), avgMrr: customers > 0 ? mrr / customers : 0,
+    }
+  }
+  return { online: build(false, onSpend), offline: build(true, offSpend), total: onSpend + offSpend }
+}
+
 export const fmtUSD = (n: number | null | undefined, d = 0) =>
   n === null || n === undefined || !isFinite(n) ? '—' : '$' + n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })
 export const fmtNum = (n: number | null | undefined, d = 0) =>

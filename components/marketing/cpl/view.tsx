@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import { PageHero, Panel } from '@/components/marketing/ui/panel'
 import { BadgeDollarSign, Gauge, Layers, CalendarDays, Wallet, Lightbulb, BookOpen, Target } from 'lucide-react'
-import { summarize, monthly, eventRows, MONTH_KEYS, fmtUSD, fmtNum, type CplLead } from '@/lib/cpl/calc'
+import { summarize, monthly, eventRows, onlineOffline, ONLINE_SOURCES_LABEL, OFFLINE_SOURCES_LABEL, MONTH_KEYS, fmtUSD, fmtNum, type CplLead, type GroupStats } from '@/lib/cpl/calc'
 import { BUDGET_ROWS } from '@/lib/cpl/budget-data'
 import { SPEND_ROWS } from '@/lib/cpl/spend-data'
 
@@ -25,6 +25,31 @@ function Kpi({ label, value, sub, tone = 'slate' }: { label: string; value: stri
 const th = 'px-3 py-2.5 text-right text-[11px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap'
 const td = 'px-3 py-2.5 text-right tabular-nums whitespace-nowrap'
 
+function ChannelBlock({ title, subtitle, spendNote, g, margin, tone }: { title: string; subtitle: string; spendNote: string; g: GroupStats; margin: number; tone: 'indigo' | 'amber' }) {
+  const payback = g.cac !== null && g.avgMrr > 0 && margin > 0 ? g.cac / (g.avgMrr * (margin / 100)) : null
+  const revPayback = g.cac !== null && g.avgMrr > 0 ? g.cac / g.avgMrr : null
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <h2 className="text-base font-extrabold text-slate-800">{title}</h2>
+        <span className="text-[11px] text-slate-400">{subtitle}</span>
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+        <Kpi label={`${title} spend`} value={fmtUSD(g.spend)} sub={spendNote} tone={tone} />
+        <Kpi label="MQLs (all leads)" value={fmtNum(g.mqls)} sub="Leads from these sources" />
+        <Kpi label="Cost per MQL" value={fmtUSD(g.cpl)} sub="Spend ÷ MQLs" tone="amber" />
+        <Kpi label="SQL (meeting booked)" value={fmtNum(g.sqls)} sub={`${fmtNum(g.meetings)} meetings held`} />
+        <Kpi label="Cost per SQL" value={fmtUSD(g.costPerSql)} sub="Per booked meeting" tone="amber" />
+        <Kpi label="Cost per meeting" value={fmtUSD(g.costPerMeeting)} sub="Per meeting held" />
+        <Kpi label="Customer Acquisition Cost" value={fmtUSD(g.cac)} sub={`${fmtNum(g.customers)} new customers · spend ÷ customers`} tone="rose" />
+        <Kpi label="ARR per $1 spent" value={g.arrPerDollar === null ? '—' : g.arrPerDollar.toFixed(2) + 'x'} sub={`${fmtUSD(g.arr)} new ARR`} tone="emerald" />
+        <Kpi label="Cost per seat" value={fmtUSD(g.costPerSeat)} sub={`${fmtNum(g.seats, 2)} seats · 160 hrs = 1 seat`} />
+        <Kpi label="CAC payback (profit)" value={payback === null ? '—' : payback.toFixed(1) + ' mo'} sub={`At ${margin}% margin · on revenue alone ${revPayback === null ? '—' : revPayback.toFixed(1) + ' mo'}`} tone={payback !== null && payback > 12 ? 'rose' : 'emerald'} />
+      </div>
+    </section>
+  )
+}
+
 export default function CplView({ leads }: { leads: CplLead[] }) {
   const [from, setFrom] = useState<string>(MONTH_KEYS[0])
   const [to, setTo] = useState<string>('2026-11')
@@ -35,6 +60,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
 
   const S = useMemo(() => summarize(leads, f, t, est), [leads, f, t, est])
   const M = useMemo(() => monthly(leads, f, t, est), [leads, f, t, est])
+  const OO = useMemo(() => onlineOffline(leads, f, t, est), [leads, f, t, est])
   const E = useMemo(() => eventRows(leads, f, t, est), [leads, f, t, est])
   const paybackProfit = S.paybackMonths !== null && margin > 0 ? S.paybackMonths / (margin / 100) : null
   const fullPeriod = f === MONTH_KEYS[0] && t === MONTH_KEYS[MONTH_KEYS.length - 1]
@@ -123,22 +149,14 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
         </span>
       </div>
 
-      {/* KPIs */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-        <Kpi label="Total spend" value={fmtUSD(S.spend.total)} sub={`Programs ${fmtUSD(S.spend.program)} · Teams ${fmtUSD(S.spend.marketing + S.spend.sales)}`} tone="indigo" />
-        <Kpi label="MQLs (all leads)" value={fmtNum(S.leads)} sub={`${fmtNum(S.sqls)} SQL (meeting booked) · ${fmtNum(S.meetings)} meetings held`} />
-        <Kpi label="Cost per MQL" value={fmtUSD(S.cpl)} sub={`Programs only ${fmtUSD(S.programCpl)}`} tone="amber" />
-        <Kpi label="Cost per SQL" value={fmtUSD(S.costPerSql)} sub={`Per meeting held ${fmtUSD(S.costPerMeeting)}`} tone="amber" />
-        <Kpi label="New customers" value={fmtNum(S.customers)} sub={`${fmtNum(S.seats, 1)} seats · ${fmtUSD(S.arr)} ARR`} tone="emerald" />
-        <Kpi label="Customer Acquisition Cost" value={fmtUSD(S.cac)} sub="CAC = total spend ÷ new customers (cost to win 1 customer)" tone="rose" />
-        <Kpi label="Program CAC" value={fmtUSD(S.programCac)} sub="Events, travel, tools, podcast only" />
-        <Kpi label="Marketing CAC" value={fmtUSD(S.marketingCac)} sub="Programs + marketing team salaries" />
-        <Kpi label="ARR per $1 spent" value={S.arrPerDollar === null ? '—' : S.arrPerDollar.toFixed(2) + 'x'} sub="New ARR ÷ total spend" tone="emerald" />
-        <Kpi label="Cost per seat" value={fmtUSD(S.costPerSeat)} sub="160 hrs = 1 seat" />
-        <Kpi label="CAC payback (profit)" value={paybackProfit === null ? '—' : paybackProfit.toFixed(1) + ' mo'}
-          sub={`At ${margin}% gross margin · on revenue alone ${S.paybackMonths === null ? '—' : S.paybackMonths.toFixed(1) + ' mo'}`} tone={paybackProfit !== null && paybackProfit > 12 ? 'rose' : 'emerald'} />
-        <Kpi label="Online vs offline" value={S.spend.total > 0 ? `${Math.round((S.spend.offline / S.spend.total) * 100)}% offline` : '—'} sub={`Events+travel ${fmtUSD(S.spend.offline)} · rest ${fmtUSD(S.spend.online)}`} />
+      {/* KPIs: total, then online and offline side by side in the same layout */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <Kpi label="Total spend" value={fmtUSD(OO.total)} sub={`Online ${fmtUSD(OO.online.spend)} · Offline ${fmtUSD(OO.offline.spend)}`} tone="indigo" />
+        <Kpi label="Online share" value={OO.total > 0 ? `${Math.round((OO.online.spend / OO.total) * 100)}%` : '—'} sub="Salaries, online events and tools" />
+        <Kpi label="Offline share" value={OO.total > 0 ? `${Math.round((OO.offline.spend / OO.total) * 100)}%` : '—'} sub="Events, conferences and travel" />
       </div>
+      <ChannelBlock title="Online" subtitle={ONLINE_SOURCES_LABEL} spendNote="Salary + online events + tools" g={OO.online} margin={margin} tone="indigo" />
+      <ChannelBlock title="Offline" subtitle={OFFLINE_SOURCES_LABEL} spendNote="Events + conferences + travel" g={OO.offline} margin={margin} tone="amber" />
 
       {/* Quick glossary */}
       <div className="rounded-2xl bg-indigo-50/60 ring-1 ring-indigo-100 px-5 py-3 text-[12px] text-slate-600 leading-relaxed">
