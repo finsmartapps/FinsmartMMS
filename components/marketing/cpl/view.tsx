@@ -150,10 +150,11 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
       </div>
 
       {/* KPIs: total, then online and offline side by side in the same layout */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <Kpi label="Total spend" value={fmtUSD(OO.total)} sub={`Online ${fmtUSD(OO.online.spend)} · Offline ${fmtUSD(OO.offline.spend)}`} tone="indigo" />
-        <Kpi label="Online share" value={OO.total > 0 ? `${Math.round((OO.online.spend / OO.total) * 100)}%` : '—'} sub="Salaries, online events and tools" />
-        <Kpi label="Offline share" value={OO.total > 0 ? `${Math.round((OO.offline.spend / OO.total) * 100)}%` : '—'} sub="Events, conferences and travel" />
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <Kpi label="Total spend" value={fmtUSD(OO.total)} sub="Online + offline" tone="indigo" />
+        <Kpi label="Online spend" value={fmtUSD(OO.online.spend)} sub={`${OO.total > 0 ? Math.round((OO.online.spend / OO.total) * 100) : 0}% · salary + online events + tools`} />
+        <Kpi label="Offline spend" value={fmtUSD(OO.offline.spend)} sub={`${OO.total > 0 ? Math.round((OO.offline.spend / OO.total) * 100) : 0}% · events + conferences + travel`} tone="amber" />
+        <Kpi label="Total leads" value={fmtNum(OO.online.mqls + OO.offline.mqls)} sub={`Online ${fmtNum(OO.online.mqls)} · Offline ${fmtNum(OO.offline.mqls)}`} tone="emerald" />
       </div>
       <ChannelBlock title="Online" subtitle={ONLINE_SOURCES_LABEL} spendNote="Salary + online events + tools" g={OO.online} margin={margin} tone="indigo" />
       <ChannelBlock title="Offline" subtitle={OFFLINE_SOURCES_LABEL} spendNote="Events + conferences + travel" g={OO.offline} margin={margin} tone="amber" />
