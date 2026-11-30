@@ -6,6 +6,7 @@ import { PageHero, Panel } from '@/components/marketing/ui/panel'
 import { BadgeDollarSign, Gauge, Layers, CalendarDays, Wallet, Lightbulb, BookOpen, Target } from 'lucide-react'
 import { summarize, monthly, eventRows, MONTH_KEYS, fmtUSD, fmtNum, type CplLead } from '@/lib/cpl/calc'
 import { BUDGET_ROWS } from '@/lib/cpl/budget-data'
+import { SPEND_ROWS } from '@/lib/cpl/spend-data'
 
 const monthLabel = (k: string) => new Date(k + '-01T00:00:00').toLocaleDateString('en-US', { month: 'short', year: '2-digit' })
 
@@ -71,12 +72,22 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
   const budget = useMemo(() => {
     const g = new Map<string, { b: number; a: number; bfy: number; afy: number }>()
     for (const r of BUDGET_ROWS) {
-      const k = r.head.replace(/ & .*/, '') === 'Podcast' ? 'Podcast & Virtual' : r.head
-      const cur = g.get(k) ?? { b: 0, a: 0, bfy: 0, afy: 0 }
-      g.set(k, { b: cur.b + r.b, a: cur.a + r.a, bfy: cur.bfy + r.bfy, afy: cur.afy + r.afy })
+      const cur = g.get(r.head) ?? { b: 0, a: 0, bfy: 0, afy: 0 }
+      g.set(r.head, { b: cur.b + r.b, a: cur.a + r.a, bfy: cur.bfy + r.bfy, afy: cur.afy + r.afy })
     }
-    return [...g.entries()].filter(([k]) => !/^total$|grand total|salary \+|events - /i.test(k)).map(([k, v]) => ({ head: k, ...v }))
+    return [...g.entries()].map(([head, v]) => ({ head, ...v }))
   }, [])
+  const budgetTotal = budget.reduce((s, r) => ({ b: s.b + r.b, a: s.a + r.a, bfy: s.bfy + r.bfy, afy: s.afy + r.afy }), { b: 0, a: 0, bfy: 0, afy: 0 })
+
+  // Spend by head and month, Jan–Dec (estimates follow the tick box above)
+  const matrix = useMemo(() => {
+    const heads = ['People', 'Events', 'Travel', 'Podcast & Virtual', 'Tools']
+    const cell = (h: string, m: string) => SPEND_ROWS.filter(r => r.head === h && r.m === m && (est || !r.est)).reduce((s, r) => s + r.usd, 0)
+    const isEst = (h: string, m: string) => est && SPEND_ROWS.some(r => r.head === h && r.m === m && r.est)
+    const rows = heads.map(h => ({ h, vals: MONTH_KEYS.map(m => ({ v: cell(h, m), e: isEst(h, m) })) }))
+    const totals = MONTH_KEYS.map((_, i) => rows.reduce((s, r) => s + r.vals[i].v, 0))
+    return { rows, totals }
+  }, [est])
 
   return (
     <div className="space-y-6">
@@ -93,13 +104,13 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
         <select value={to} onChange={e => setTo(e.target.value)} className="text-sm border border-slate-200 rounded-lg px-3 py-1.5 bg-white">
           {MONTH_KEYS.map(k => <option key={k} value={k}>{monthLabel(k)}</option>)}
         </select>
-        {!fullPeriod && <button onClick={() => { setFrom(MONTH_KEYS[0]); setTo(MONTH_KEYS[MONTH_KEYS.length - 1]) }} className="text-xs font-semibold text-indigo-600 hover:underline">Reset to Jan–Nov 26</button>}
+        {!fullPeriod && <button onClick={() => { setFrom(MONTH_KEYS[0]); setTo(MONTH_KEYS[MONTH_KEYS.length - 1]) }} className="text-xs font-semibold text-indigo-600 hover:underline">Reset to Jan–Dec 26</button>}
         <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 cursor-pointer">
           <input type="checkbox" checked={est} onChange={e => setEst(e.target.checked)} className="accent-indigo-600" />
-          Include estimated Jan–Mar salaries
+          Include estimates (Jan–Mar and Dec salaries)
         </label>
         <span className="text-[11px] text-slate-400 basis-full">
-          Spend: the workbook has actual salaries only from April, so Jan–Mar salaries are estimated at the April run-rate (about {fmtUSD(31776)}). Untick the box for workbook actuals only ($316,656 for Jan–Nov). Leads count by lead date, customers by closed date.
+          Spend: the workbook has actual spend for Jan–Nov only. Jan–Mar salaries are estimated at April&apos;s level (about {fmtUSD(31776)}) and December shows the salaries already scheduled in the workbook (about {fmtUSD(15183)}) with no programs yet. Untick the box for workbook actuals only ($316,656). Leads count by lead date, customers by closed date.
         </span>
       </div>
 
@@ -267,7 +278,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 border-b border-slate-100">
-              <tr><th className={th + ' text-left'}>Head</th><th className={th}>Budget Apr–Nov</th><th className={th}>Actual Apr–Nov</th><th className={th}>Used</th><th className={th}>Budget FY</th><th className={th}>Actual / est. FY</th></tr>
+              <tr><th className={th + ' text-left'}>Head</th><th className={th}>Budget Apr–Nov</th><th className={th}>Actual Apr–Nov</th><th className={th}>Used</th><th className={th}>Budget FY</th><th className={th}>Actual / est. FY</th><th className={th}>Budget left Dec–Mar</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
               {budget.map(b => (
@@ -277,18 +288,57 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
                   <td className={td}>
                     <span className={`inline-block px-2 py-0.5 rounded-md text-xs font-bold ${b.b > 0 && b.a / b.b > 1 ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>{b.b > 0 ? Math.round((b.a / b.b) * 100) + '%' : '—'}</span>
                   </td>
-                  <td className={td}>{fmtUSD(b.bfy)}</td><td className={td}>{fmtUSD(b.afy)}</td>
+                  <td className={td}>{fmtUSD(b.bfy)}</td><td className={td}>{fmtUSD(b.afy)}</td><td className={td + ' text-slate-500'}>{fmtUSD(b.bfy - b.b)}</td>
                 </tr>
               ))}
             </tbody>
+            <tfoot className="bg-slate-50 border-t-2 border-slate-200">
+              <tr className="font-extrabold text-slate-800">
+                <td className="px-3 py-2.5 text-[11px] uppercase tracking-wider">Total</td>
+                <td className={td}>{fmtUSD(budgetTotal.b)}</td><td className={td}>{fmtUSD(budgetTotal.a)}</td>
+                <td className={td}>{budgetTotal.b > 0 ? Math.round((budgetTotal.a / budgetTotal.b) * 100) + '%' : '—'}</td>
+                <td className={td}>{fmtUSD(budgetTotal.bfy)}</td><td className={td}>{fmtUSD(budgetTotal.afy)}</td><td className={td + ' text-slate-500'}>{fmtUSD(budgetTotal.bfy - budgetTotal.b)}</td>
+              </tr>
+            </tfoot>
           </table>
         </div>
+      </Panel>
+
+      {/* Month by month */}
+      <Panel icon={CalendarDays} title="Spend by month, January to December" accent="indigo" noPad
+        caption="Actual spend by head from the workbook ledger · italic = estimate (Jan–Mar salaries at April's level, Dec = scheduled salaries)">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 border-b border-slate-100">
+              <tr><th className={th + ' text-left'}>Head</th>{MONTH_KEYS.map(m => <th key={m} className={th}>{monthLabel(m)}</th>)}<th className={th}>Total</th></tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {matrix.rows.map(r => (
+                <tr key={r.h}>
+                  <td className="px-3 py-2.5 font-semibold text-slate-800 whitespace-nowrap">{r.h}</td>
+                  {r.vals.map((c, i) => <td key={i} className={td + (c.e ? ' italic text-slate-400' : '')}>{c.v ? fmtUSD(c.v) : '—'}</td>)}
+                  <td className={td + ' font-bold'}>{fmtUSD(r.vals.reduce((s, c) => s + c.v, 0))}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot className="bg-slate-50 border-t-2 border-slate-200">
+              <tr className="font-extrabold text-slate-800">
+                <td className="px-3 py-2.5 text-[11px] uppercase tracking-wider">Total</td>
+                {matrix.totals.map((v, i) => <td key={i} className={td}>{v ? fmtUSD(v) : '—'}</td>)}
+                <td className={td}>{fmtUSD(matrix.totals.reduce((s, v) => s + v, 0))}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <p className="px-5 py-3 text-[11px] text-slate-400 border-t border-slate-100">
+          The workbook&apos;s budget year runs Apr 26–Mar 27, so the budget table above starts in April. The Jan–Mar figures here are real event costs paid early (about $47.6K, mostly SNH and Xerocon booths) and are already inside the workbook&apos;s Apr–Nov actual of $316,655.
+        </p>
       </Panel>
 
       {/* Definitions */}
       <Panel icon={BookOpen} title="Definitions and assumptions" accent="indigo" caption="How every number is calculated">
         <ul className="space-y-1.5 text-[12.5px] text-slate-600 leading-relaxed list-disc pl-5">
-          <li><b>Spend</b> comes from the Budget vs Actuals workbook: people cost from the People cost tab (INR ÷ 92), event, travel and podcast actuals from the expense ledger, tools from the Tools lines (spread evenly across months because the ledger has no monthly split). Rows marked “Ignore” and personal expenses are excluded. Actuals tie to the workbook ($316,655 for Jan–Nov 26). The workbook has no salaries before April, so Jan–Mar salaries are an estimate at the April run-rate (switchable above).</li>
+          <li><b>Spend</b> comes from the Budget vs Actuals workbook: people cost from the People cost tab (INR ÷ 92), event, travel and podcast actuals from the expense ledger, tools from the Tools lines (spread evenly across months because the ledger has no monthly split). Rows marked “Ignore” and personal expenses are excluded. Actuals tie to the workbook ($316,655 for Jan–Nov 26). The workbook has no salaries before April, so Jan–Mar salaries are an estimate at the April level; December shows scheduled salaries only until its programs and tools are booked (both switchable above).</li>
           <li><b>Cost layers:</b> Programs (events, travel, tools, podcast) · Marketing team (content, SEO, social, design, CRM, database, marketing head) · Sales-development team (BDRs, tele-callers, Nathan).</li>
           <li><b>Lead (MQL)</b> = every lead in MMS by lead date. <b>SQL</b> = status SQL, Opportunity or Customer (for Event leads a successful meeting also makes it SQL). <b>Customer</b> = Closed Won, counted once per email, by closed date. <b>New ARR</b> = MRR × 12 + one-time revenue.</li>
           <li><b>CPL</b> = total spend ÷ leads. <b>Program CPL</b> excludes salaries. <b>CAC</b> = total spend ÷ new customers (fully loaded). <b>Program CAC</b> uses programs only; <b>Marketing CAC</b> adds marketing-team salaries.</li>
