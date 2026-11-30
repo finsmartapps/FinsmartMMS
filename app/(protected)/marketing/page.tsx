@@ -10,7 +10,7 @@ import WeeklyAchievement from '@/components/marketing/leads/weekly-achievement'
 import CloseRateTracker from '@/components/marketing/leads/close-rate-tracker'
 import EventsReport from '@/components/marketing/leads/events-report'
 import LeadsSourceMatrix from '@/components/marketing/leads/leads-source-matrix'
-import { hoursToSeats, formatSeats } from '@/lib/leads'
+import { hoursToSeats, formatSeats, applyEventStatusRule } from '@/lib/leads'
 import {
   TrendingUp, Users, Zap, Trophy, Activity,
   ArrowUpRight, Layers, Radio,
@@ -39,7 +39,7 @@ export default async function DashboardPage() {
   const targets = deriveTargets(settings)
   const segs    = (segments ?? []) as Segment[]
   const chs     = (channels  ?? []) as Channel[]
-  const leads   = (leadRows  ?? []) as Lead[]
+  const leads   = ((leadRows  ?? []) as Lead[]).map(applyEventStatusRule)
 
   // ── Actuals from leads ───────────────────────────────────────────────────
   const YEAR     = new Date().getFullYear().toString()

@@ -38,7 +38,7 @@ export default function WeeklyAchievement({ leads }: { leads: Lead[] }) {
     const dig = ml.filter(l => leadBucket(l.lead_source) === 'Digital')
     const evl = ml.filter(l => leadBucket(l.lead_source) === 'Event')
     const ssg = ml.filter(l => leadBucket(l.lead_source) === 'SSG')
-    const digSql = dig.filter(isSql).length, evSql = evl.filter(isSql).length, ssgSql = ssg.filter(isSql).length
+    const digSql = dig.filter(isSql).length, evSql = evl.filter(l => l.lead_status === 'SQL').length, ssgSql = ssg.filter(isSql).length
     const seats = leads.filter(l => l.lead_stage === 'Closed Won' && inR(l.closed_date, f, tt))
       .reduce((s, l) => s + hoursToSeats(l.closed_hours ?? 0), 0)
     const actual: Record<MetricKey, number> = {

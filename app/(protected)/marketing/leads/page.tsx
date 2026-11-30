@@ -16,7 +16,7 @@ import LossReasonBreakdown from '@/components/marketing/leads/loss-reason-breakd
 import {
   classifyLeadSource, CATEGORY_STYLES,
   DIGITAL_MQL_SOURCES, EVENT_SQL_SOURCES, DIRECT_SQL_SOURCES, LEAD_STAGES,
-  ASSIGNEE_SUGGESTIONS, hoursToSeats,
+  ASSIGNEE_SUGGESTIONS, hoursToSeats, applyEventStatusRule,
 } from '@/lib/leads'
 import type { Settings, Lead } from '@/types'
 import {
@@ -33,7 +33,7 @@ export default async function LeadsPage() {
 
   const settings = settingsRows?.[0] as Settings | undefined
   const targets = settings ? deriveTargets(settings) : null
-  const leads = (leadRows ?? []) as Lead[]
+  const leads = ((leadRows ?? []) as Lead[]).map(applyEventStatusRule)
 
   // ── status-based rollup (matches Excel pivot) ──
   const mqlCount               = leads.filter(l => l.lead_status === 'MQL').length
@@ -51,7 +51,7 @@ export default async function LeadsPage() {
   const withCat = leads.map(l => ({ ...l, cat: classifyLeadSource(l.lead_source) }))
   const digitalMql = withCat.filter(l => l.cat === 'Digital MQL').length
   const directSql  = withCat.filter(l => l.cat === 'Direct SQL').length
-  const eventSql   = withCat.filter(l => l.cat === 'Event SQL').length
+  const eventSql   = withCat.filter(l => l.cat === 'Event').length
   const totalSql   = directSql + eventSql
 
   // ── chart data ──
@@ -237,8 +237,8 @@ export default async function LeadsPage() {
                   note="Top-of-funnel — must convert to an SQL" />
                 <LegendBlock title="Direct SQL" cat="Direct SQL" sources={DIRECT_SQL_SOURCES}
                   note="Sales-qualified on arrival — skips the MQL stage" />
-                <LegendBlock title="Event SQL" cat="Event SQL" sources={EVENT_SQL_SOURCES}
-                  note="Conference / exhibition sourced — tracked separately" />
+                <LegendBlock title="Event" cat="Event" sources={EVENT_SQL_SOURCES}
+                  note="Conference / exhibition sourced — MQL or SQL per the Lead Status in your sheet (a successful meeting makes it SQL)" />
               </div>
             </Panel>
           ),
@@ -309,7 +309,7 @@ export default async function LeadsPage() {
 
 
 function LegendBlock({ title, cat, sources, note }: {
-  title: string; cat: 'Digital MQL' | 'Direct SQL' | 'Event SQL'; sources: string[]; note: string
+  title: string; cat: 'Digital MQL' | 'Direct SQL' | 'Event'; sources: string[]; note: string
 }) {
   return (
     <div className="rounded-xl ring-1 ring-slate-100 p-4 bg-slate-50/50">

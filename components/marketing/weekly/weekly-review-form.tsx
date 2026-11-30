@@ -55,7 +55,7 @@ function statsFor(leads: LeadLite[], start: string, end: string) {
   ).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value)
 
   // source-category breakdown
-  const byCategory = (['Digital MQL', 'Direct SQL', 'Event SQL', 'Unclassified'] as const)
+  const byCategory = (['Digital MQL', 'Direct SQL', 'Event', 'Unclassified'] as const)
     .map(cat => ({ name: cat, value: week.filter(l => classifyLeadSource(l.lead_source) === cat).length }))
     .filter(d => d.value > 0)
 

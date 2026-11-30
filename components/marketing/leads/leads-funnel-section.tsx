@@ -167,7 +167,7 @@ export default function LeadsFunnelSection({ leads }: { leads: LeadLite[] }) {
         groupBy={groupBy}
       />
       <EventFunnelChart
-        leads={filtered.map(l => ({ data_source: l.data_source, lead_source: l.lead_source, meeting_outcome: l.meeting_outcome }))}
+        leads={filtered.map(l => ({ data_source: l.data_source, lead_source: l.lead_source, meeting_outcome: l.meeting_outcome, lead_status: l.lead_status }))}
       />
       <OtherSourcesFunnelChart
         leads={filtered.map(l => ({ lead_source: l.lead_source, lead_status: l.lead_status }))}

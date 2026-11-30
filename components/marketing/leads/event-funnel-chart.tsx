@@ -3,10 +3,10 @@
 import { useMemo } from 'react'
 import { GroupedVBarChart } from '@/components/marketing/charts/dashboard-charts'
 import { Panel } from '@/components/marketing/ui/panel'
-import { leadBucket, isSql } from '@/lib/leads'
+import { leadBucket } from '@/lib/leads'
 import { CalendarDays } from 'lucide-react'
 
-interface LeadLite { data_source: string | null; lead_source: string | null; meeting_outcome?: string | null }
+interface LeadLite { data_source: string | null; lead_source: string | null; meeting_outcome?: string | null; lead_status?: string | null }
 
 export default function EventFunnelChart({ leads }: { leads: LeadLite[] }) {
   const { data, totalMql, totalSql } = useMemo(() => {
@@ -16,7 +16,7 @@ export default function EventFunnelChart({ leads }: { leads: LeadLite[] }) {
       const ev = (l.data_source ?? '').trim() || 'Unlabelled'
       const r = m.get(ev) ?? { MQL: 0, SQL: 0 }
       r.MQL++
-      if (isSql(l)) r.SQL++
+      if (l.lead_status === 'SQL') r.SQL++
       m.set(ev, r)
     }
     const rows = [...m.entries()]
@@ -34,7 +34,7 @@ export default function EventFunnelChart({ leads }: { leads: LeadLite[] }) {
       icon={CalendarDays}
       title="Event MQL + SQL"
       accent="amber"
-      caption={`${data.length} events · ${totalMql} MQL · ${totalSql} SQL · MQL = every event lead, SQL = completed meeting`}
+      caption={`${data.length} events · ${totalMql} MQL · ${totalSql} SQL · MQL = every event lead, SQL = Lead Status SQL (or successful meeting)`}
     >
       <div className="overflow-x-auto">
         <div style={{ minWidth: Math.max(data.length * 70, 320) }}>

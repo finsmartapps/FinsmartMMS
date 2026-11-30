@@ -1,4 +1,4 @@
-export type LeadCategory = 'Digital MQL' | 'Direct SQL' | 'Event SQL' | 'Unclassified'
+export type LeadCategory = 'Digital MQL' | 'Direct SQL' | 'Event' | 'Unclassified'
 
 export const LEAD_SOURCES = [
   'Direct',
@@ -21,7 +21,7 @@ export const DIRECT_SQL_SOURCES = ['Direct', 'Organic', 'Referral', 'Calling', '
 
 export function classifyLeadSource(source: string): LeadCategory {
   if (DIGITAL_MQL_SOURCES.includes(source)) return 'Digital MQL'
-  if (EVENT_SQL_SOURCES.includes(source))   return 'Event SQL'
+  if (EVENT_SQL_SOURCES.includes(source))   return 'Event'
   if (DIRECT_SQL_SOURCES.includes(source))  return 'Direct SQL'
   return 'Unclassified'
 }
@@ -29,7 +29,7 @@ export function classifyLeadSource(source: string): LeadCategory {
 export const CATEGORY_STYLES: Record<LeadCategory, { badge: string; dot: string }> = {
   'Digital MQL': { badge: 'bg-indigo-50 text-indigo-700 ring-indigo-100',   dot: 'bg-indigo-500' },
   'Direct SQL':  { badge: 'bg-emerald-50 text-emerald-700 ring-emerald-100', dot: 'bg-emerald-500' },
-  'Event SQL':   { badge: 'bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-100', dot: 'bg-fuchsia-500' },
+  'Event':       { badge: 'bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-100', dot: 'bg-fuchsia-500' },
   'Unclassified':{ badge: 'bg-slate-100 text-slate-500 ring-slate-200',      dot: 'bg-slate-400' },
 }
 
@@ -125,8 +125,22 @@ export function normalizeStatus(raw: string): string {
 export function defaultStatusFromSource(source: string): string {
   const cat = classifyLeadSource(source)
   if (cat === 'Digital MQL') return 'MQL'
-  if (cat === 'Direct SQL' || cat === 'Event SQL') return 'SQL'
+  if (cat === 'Direct SQL') return 'SQL'
+  if (cat === 'Event') return 'MQL'   // events start as MQL; the sheet's Lead Status (or a successful meeting) promotes to SQL
   return ''
+}
+
+// Event leads: Lead Status comes from the sheet (MQL / SQL). If the sheet still says MQL (or is blank)
+// but the meeting was successful, the lead is an SQL. Customers etc. are left alone.
+export function effectiveEventStatus(source: string | null | undefined, status: string | null | undefined, successfulMeeting: boolean | null | undefined): string {
+  const s = (status ?? '').trim()
+  const isEvent = (source ?? '').trim() === 'Event'
+  if (isEvent && successfulMeeting && ['', 'Lead', 'MQL'].includes(s)) return 'SQL'
+  return s
+}
+export function applyEventStatusRule<T extends { lead_source?: string | null; lead_status?: string | null; successful_meetings?: boolean | null }>(l: T): T {
+  const st = effectiveEventStatus(l.lead_source, l.lead_status, l.successful_meetings)
+  return st === (l.lead_status ?? '') ? l : { ...l, lead_status: st }
 }
 
 export const CUSTOMER_TYPES = ['NBNC', 'NBEC']

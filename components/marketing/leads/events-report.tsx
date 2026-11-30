@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react'
 import type { Lead } from '@/types'
-import { leadBucket, isSql, hoursToSeats, formatSeats, annualContractValue, formatUSD } from '@/lib/leads'
+import { leadBucket, hoursToSeats, formatSeats, annualContractValue, formatUSD } from '@/lib/leads'
 import { CalendarCheck2, X } from 'lucide-react'
 
 export default function EventsReport({ leads }: { leads: Lead[] }) {
@@ -23,7 +23,7 @@ export default function EventsReport({ leads }: { leads: Lead[] }) {
       return {
         event, count: ls.length,
         meetings: ls.filter(l => l.successful_meetings).length,
-        sql: ls.filter(isSql).length,
+        sql: ls.filter(l => l.lead_status === 'SQL').length,
         won: won.length,
         seats: won.reduce((s, l) => s + hoursToSeats(l.closed_hours ?? 0), 0),
         acv: won.reduce((s, l) => s + annualContractValue(l.mrr_value ?? 0, l.one_time_revenue ?? 0), 0),
@@ -171,7 +171,7 @@ function SeatsModal({ event, leads, onClose }: { event: string; leads: Lead[]; o
 
 function EventModal({ event, leads, onClose }: { event: string; leads: Lead[]; onClose: () => void }) {
   const meetings = leads.filter(l => l.successful_meetings).length
-  const sql = leads.filter(isSql).length
+  const sql = leads.filter(l => l.lead_status === 'SQL').length
   const sorted = [...leads].sort((a, b) => (b.lead_date ?? '').localeCompare(a.lead_date ?? ''))
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
@@ -201,7 +201,7 @@ function EventModal({ event, leads, onClose }: { event: string; leads: Lead[]; o
                   <td className="px-4 py-2.5 text-slate-600 whitespace-nowrap">{l.company_name || '—'}</td>
                   <td className="px-4 py-2.5 text-slate-600 whitespace-nowrap">{l.lead_stage || '—'}</td>
                   <td className="px-4 py-2.5">{l.successful_meetings ? <span className="text-amber-600 font-bold">✓</span> : <span className="text-slate-300">—</span>}</td>
-                  <td className="px-4 py-2.5">{isSql(l) ? <span className="text-blue-600 font-bold">✓</span> : <span className="text-slate-300">—</span>}</td>
+                  <td className="px-4 py-2.5">{l.lead_status === 'SQL' ? <span className="text-blue-600 font-bold">✓</span> : <span className="text-slate-300">—</span>}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums text-emerald-700 font-semibold">{l.lead_stage === 'Closed Won' && (l.closed_hours ?? 0) > 0 ? formatSeats(hoursToSeats(l.closed_hours ?? 0)) : '—'}</td>
                   <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap">{l.assigned_to || '—'}</td>
                 </tr>

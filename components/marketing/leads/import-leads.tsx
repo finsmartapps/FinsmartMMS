@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/marketing/ui/button'
 import { Upload, X, Loader2, Check, FileText, ClipboardPaste, AlertCircle, TriangleAlert, Info } from 'lucide-react'
-import { parseSheetDate, classifyLeadSource, defaultStatusFromSource, normalizeStatus, CATEGORY_STYLES, HOURS_PER_SEAT, normalizeDataSource } from '@/lib/leads'
+import { parseSheetDate, classifyLeadSource, defaultStatusFromSource, normalizeStatus, effectiveEventStatus, CATEGORY_STYLES, HOURS_PER_SEAT, normalizeDataSource } from '@/lib/leads'
 
 const CLOSED_WON = 'Closed Won'
 
@@ -153,7 +153,7 @@ function buildLeads(text: string, hasHeader: boolean): { rows: ParsedLead[]; ski
       country: c(13),
       comment: c(14),
       assigned_to: c(15),
-      lead_status: normalizeStatus(c(16)) || defaultStatusFromSource(lead_source),
+      lead_status: effectiveEventStatus(lead_source, normalizeStatus(c(16)) || defaultStatusFromSource(lead_source), c(24).toLowerCase() === 'yes'),
       lead_stage: leadStage,
       customer_type: c(18),
       closed_date: closedDate,

@@ -127,7 +127,7 @@ export default function SeatsSection({ won, seatsTarget }: Props) {
   }, [filtered])
 
   const byCategory = useMemo(() =>
-    (['Digital MQL', 'Direct SQL', 'Event SQL'] as const).map(cat => ({
+    (['Digital MQL', 'Direct SQL', 'Event'] as const).map(cat => ({
       name: cat,
       value: Number(hoursToSeats(
         filtered.filter(l => classifyLeadSource(l.lead_source) === cat)
