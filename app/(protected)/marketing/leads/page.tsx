@@ -11,7 +11,7 @@ import PageSortableLayout from '@/components/marketing/leads/page-sortable-layou
 import SeatsSection from '@/components/marketing/leads/seats-section'
 import LeadsFunnelSection from '@/components/marketing/leads/leads-funnel-section'
 import ClosedWonBySource from '@/components/marketing/leads/closed-won-by-source'
-import MeetingsByOwner from '@/components/marketing/leads/meetings-by-owner'
+import MeetingsByOwner, { type HubspotMeeting } from '@/components/marketing/leads/meetings-by-owner'
 import LossReasonBreakdown from '@/components/marketing/leads/loss-reason-breakdown'
 import {
   classifyLeadSource, CATEGORY_STYLES,
@@ -26,10 +26,12 @@ import {
 
 export default async function LeadsPage() {
   const supabase = await createClient()
-  const [{ data: settingsRows }, { data: leadRows }] = await Promise.all([
+  const [{ data: settingsRows }, { data: leadRows }, { data: hsRows }] = await Promise.all([
     supabase.from('marketing_settings').select('*').limit(1),
     supabase.from('leads').select('*').order('sr_no', { ascending: false }),
+    supabase.from('hubspot_meetings').select('id,owner_key,meeting_date,title,contact_name,contact_email,company').limit(5000),
   ])
+  const hsMeetings = (hsRows ?? []) as HubspotMeeting[]
 
   const settings = settingsRows?.[0] as Settings | undefined
   const targets = settings ? deriveTargets(settings) : null
@@ -198,17 +200,17 @@ export default async function LeadsPage() {
         {
           id: 'meetings-maanoj',
           label: 'Successful Meetings — Maanoj Shah',
-          content: <MeetingsByOwner leads={successfulMeetingLeads} owner="Maanoj Shah" match="maanoj" color="#6366f1" />,
+          content: <MeetingsByOwner leads={successfulMeetingLeads} owner="Maanoj Shah" match="maanoj" color="#6366f1" hubspot={hsMeetings.filter(m => m.owner_key === 'maanoj')} />,
         },
         {
           id: 'meetings-nathan',
           label: 'Successful Meetings — Nathan',
-          content: <MeetingsByOwner leads={successfulMeetingLeads} owner="Nathan" match="nathan" color="#10b981" />,
+          content: <MeetingsByOwner leads={successfulMeetingLeads} owner="Nathan" match="nathan" color="#10b981" hubspot={hsMeetings.filter(m => m.owner_key === 'nathan')} />,
         },
         {
           id: 'meetings-piyush',
           label: 'Successful Meetings — Piyush',
-          content: <MeetingsByOwner leads={successfulMeetingLeads} owner="Piyush" match="piyush" color="#f59e0b" />,
+          content: <MeetingsByOwner leads={successfulMeetingLeads} owner="Piyush" match="piyush" color="#f59e0b" hubspot={hsMeetings.filter(m => m.owner_key === 'piyush')} />,
         },
         {
           id: 'seats',
