@@ -110,10 +110,10 @@ export default function MeetingsByOwner({ leads, owner, match, color }: {
         caption={`${months[0].label} – ${months[months.length - 1].label} · ${visibleTotal} meetings · click any bar for details`}>
         <div style={{ height: 220 }} className="w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} margin={{ top: 20, right: 8, left: -16, bottom: 4 }} barCategoryGap="30%" onClick={handleClick} style={{ cursor: 'pointer' }}>
+            <BarChart data={data} margin={{ top: 20, right: 8, left: 0, bottom: 4 }} barCategoryGap="30%" onClick={handleClick} style={{ cursor: 'pointer' }}>
               <CartesianGrid vertical={false} stroke="#eef0f5" />
               <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748b', fontWeight: 600 }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} allowDecimals={false} width={28} />
+              <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} allowDecimals={false} width={32} />
               <Tooltip cursor={{ fill: 'rgba(245, 158, 11, 0.08)' }} formatter={(v) => [String(v), 'Successful meetings']} />
               <Bar dataKey="meetings" fill={color} radius={[4, 4, 0, 0]} maxBarSize={40}>
                 <LabelList dataKey="meetings" position="top" fontSize={10} fontWeight={700} fill="#64748b"
