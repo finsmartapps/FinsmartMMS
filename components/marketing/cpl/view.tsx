@@ -121,13 +121,21 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
         <Kpi label="Cost per MQL" value={fmtUSD(S.cpl)} sub={`Programs only ${fmtUSD(S.programCpl)}`} tone="amber" />
         <Kpi label="Cost per SQL" value={fmtUSD(S.costPerSql)} sub={`Per meeting held ${fmtUSD(S.costPerMeeting)}`} tone="amber" />
         <Kpi label="New customers" value={fmtNum(S.customers)} sub={`${fmtNum(S.seats, 1)} seats · ${fmtUSD(S.arr)} ARR`} tone="emerald" />
-        <Kpi label="Cost per customer (CAC)" value={fmtUSD(S.cac)} sub="Fully loaded: programs + marketing team + sales-dev team" tone="rose" />
+        <Kpi label="CAC · cost to win 1 customer" value={fmtUSD(S.cac)} sub="Customer Acquisition Cost = total spend ÷ new customers" tone="rose" />
         <Kpi label="Program CAC" value={fmtUSD(S.programCac)} sub="Events, travel, tools, podcast only" />
         <Kpi label="Marketing CAC" value={fmtUSD(S.marketingCac)} sub="Programs + marketing team salaries" />
         <Kpi label="ARR per $1 spent" value={S.arrPerDollar === null ? '—' : S.arrPerDollar.toFixed(2) + 'x'} sub="New ARR ÷ total spend" tone="emerald" />
         <Kpi label="Cost per seat" value={fmtUSD(S.costPerSeat)} sub="160 hrs = 1 seat" />
         <Kpi label="CAC payback" value={S.paybackMonths === null ? '—' : S.paybackMonths.toFixed(1) + ' mo'} sub="CAC ÷ average MRR per new customer" tone={S.paybackMonths !== null && S.paybackMonths > 12 ? 'rose' : 'emerald'} />
         <Kpi label="Online vs offline" value={S.spend.total > 0 ? `${Math.round((S.spend.offline / S.spend.total) * 100)}% offline` : '—'} sub={`Events+travel ${fmtUSD(S.spend.offline)} · rest ${fmtUSD(S.spend.online)}`} />
+      </div>
+
+      {/* Quick glossary */}
+      <div className="rounded-2xl bg-indigo-50/60 ring-1 ring-indigo-100 px-5 py-3 text-[12px] text-slate-600 leading-relaxed">
+        <span className="font-bold text-indigo-700">Quick guide · </span>
+        <b>MQL</b> = every lead · <b>SQL</b> = a meeting was booked · <b>Meeting held</b> = the meeting took place · <b>Cost per MQL</b> = total spend ÷ MQLs ·
+        <b> CAC (Customer Acquisition Cost)</b> = total spend ÷ new customers, i.e. what it costs to win one customer ·
+        <b> ARR</b> = yearly revenue (MRR × 12 + one-time) · <b>CAC payback</b> = CAC ÷ average monthly revenue per new customer, i.e. months to earn the CAC back.
       </div>
 
       {/* CMO read */}
@@ -149,7 +157,7 @@ export default function CplView({ leads }: { leads: CplLead[] }) {
             <thead className="bg-slate-50 border-b border-slate-100">
               <tr>
                 <th className={th + ' text-left'}>Channel</th><th className={th}>Spend</th><th className={th}>MQL</th><th className={th}>Cost / MQL</th><th className={th}>SQL (booked)</th><th className={th}>Cost / SQL</th>
-                <th className={th}>Meetings held</th><th className={th}>Customers</th><th className={th}>CAC</th><th className={th}>New ARR</th><th className={th}>ARR / $1</th>
+                <th className={th}>Meetings held</th><th className={th}>Customers</th><th className={th} title="Customer Acquisition Cost = spend ÷ new customers">CAC</th><th className={th}>New ARR</th><th className={th}>ARR / $1</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
