@@ -8,6 +8,7 @@ export interface CplLead {
   lead_status: string | null
   lead_stage: string | null
   successful_meetings: boolean | null
+  meeting_outcome?: string | null
   closed_date: string | null
   closed_hours: number | null
   mrr_value: number | null
@@ -34,8 +35,12 @@ export const DS_TO_EVENT: Record<string, string> = {
 const ym = (d: string | null) => (d ?? '').slice(0, 7)
 const div = (a: number, b: number) => (b > 0 ? a / b : null)
 
+// SQL = a meeting happened (successful meeting / outcome Completed), or the lead is already a customer.
+// Event leads also count when the sheet's Lead Status says SQL (same rule as the Leads page).
+const hadMeeting = (l: CplLead) => !!l.successful_meetings || (l.meeting_outcome ?? '').trim().toLowerCase() === 'completed'
 const isSqlLead = (l: CplLead) =>
-  l.lead_status === 'SQL' || l.lead_status === 'Opportunity' || l.lead_status === 'Customer' || l.lead_status === 'Existing Customer' || l.lead_stage === 'Closed Won'
+  hadMeeting(l) || l.lead_stage === 'Closed Won' ||
+  (leadBucket(l.lead_source ?? '') === 'Event' && ['SQL', 'Opportunity', 'Customer', 'Existing Customer'].includes(l.lead_status ?? ''))
 const isCustomer = (l: CplLead) => l.lead_stage === 'Closed Won'
 
 export interface ChannelStats {
@@ -74,7 +79,7 @@ export function summarize(leads: CplLead[], from: string, to: string, includeEst
     cust: C.filter(l => leadBucket(l.lead_source ?? '') === ch),
   })
   const leadCount = L.length
-  const meetTotal = L.filter(l => l.successful_meetings).length
+  const meetTotal = L.filter(hadMeeting).length
 
   const sum = (f: (r: SpendRow) => boolean) => rows.filter(f).reduce((s, r) => s + r.usd, 0)
   const sharedProgram = sum(r => r.layer === 'program' && r.ch === 'Shared')
@@ -85,13 +90,13 @@ export function summarize(leads: CplLead[], from: string, to: string, includeEst
   const channels: ChannelStats[] = CHANNELS.map(ch => {
     const { leads: cl, cust } = byCh(ch)
     const leadShare = leadCount > 0 ? cl.length / leadCount : 0
-    const meetShare = meetTotal > 0 ? cl.filter(l => l.successful_meetings).length / meetTotal : 0
+    const meetShare = meetTotal > 0 ? cl.filter(hadMeeting).length / meetTotal : 0
     const programSpend = sum(r => r.layer === 'program' && r.ch === ch) + sharedProgram * leadShare
     const mktTeamSpend = mktTeam * leadShare
     const salesTeamSpend = salesTeam * meetShare
     return {
       channel: ch,
-      leads: cl.length, sqls: cl.filter(isSqlLead).length, meetings: cl.filter(l => l.successful_meetings).length,
+      leads: cl.length, sqls: cl.filter(isSqlLead).length, meetings: cl.filter(hadMeeting).length,
       customers: new Set(cust.map(l => (l.email || l.name || '').toLowerCase())).size,
       seats: cust.reduce((s, l) => s + hoursToSeats(l.closed_hours ?? 0), 0),
       arr: cust.reduce((s, l) => s + annualContractValue(l.mrr_value ?? 0, l.one_time_revenue ?? 0), 0),
@@ -174,7 +179,7 @@ export function eventRows(leads: CplLead[], from: string, to: string, includeEst
     const arr = ec.reduce((s, l) => s + annualContractValue(l.mrr_value ?? 0, l.one_time_revenue ?? 0), 0)
     const customers = new Set(ec.map(l => (l.email || l.name || '').toLowerCase())).size
     return {
-      event, direct: d, shared: sh, total, leads: el.length, sqls: el.filter(isSqlLead).length, meetings: el.filter(l => l.successful_meetings).length,
+      event, direct: d, shared: sh, total, leads: el.length, sqls: el.filter(isSqlLead).length, meetings: el.filter(hadMeeting).length,
       customers, arr, cpl: div(total, el.length), cac: div(total, customers), arrPerDollar: div(arr, total),
     }
   }).filter(r => r.total > 0 || r.leads > 0 || r.customers > 0)

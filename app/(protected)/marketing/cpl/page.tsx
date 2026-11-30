@@ -9,7 +9,7 @@ export default async function CplPage() {
   const supabase = await createClient()
   const { data } = await supabase
     .from('leads')
-    .select('lead_date,lead_source,lead_status,lead_stage,successful_meetings,closed_date,closed_hours,mrr_value,one_time_revenue,data_source,email,name')
+    .select('lead_date,lead_source,lead_status,lead_stage,successful_meetings,meeting_outcome,closed_date,closed_hours,mrr_value,one_time_revenue,data_source,email,name')
     .limit(5000)
   const leads = ((data ?? []) as CplLead[]).map(applyEventStatusRule)
   return <CplView leads={leads} />
