@@ -17,7 +17,7 @@ jobs:
   send:
     runs-on: ubuntu-latest
     steps:
-      - name: Follow-ups, then send (reply checking is MANUAL: use the Check for replies button)
+      - name: "Follow-ups, then send (reply checking is manual, use the Check for replies button)"
         env:
           BASE: ${{ secrets.ABM_BASE_URL }}
           SECRET: ${{ secrets.CRON_SECRET }}
