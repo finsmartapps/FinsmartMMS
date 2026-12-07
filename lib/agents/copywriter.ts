@@ -38,10 +38,13 @@ HOW YOU WRITE
 - Do NOT write a greeting line (like "Hi Sam,") and do NOT write a sign-off or signature. Those are added separately.
 
 THE CALL-TO-ACTION LINE (separate from the body, written by you)
-- Also write "cta": ONE short sentence (under 25 words) that offers a conversation in a way tied to THIS email, to the specific question you asked or the point you made, for example "I'd be curious to hear how your team covers busy season." It MUST end with a full stop and must NOT mention a calendar, a link, "here" or a time: the system adds a separate short line with the booking link after it.
-- It invites THEM to talk about THEIR situation (the thing your question asked). It never claims what we do or how we do it, never says what other firms do, and never implies there is a demo, walkthrough or material to go through. Good: "I would like to hear how your team covers busy season." Vary the opening and the structure every time; never begin with "If it's easier", "If you want to" or "Happy to". Bad: "Happy to show how we handle this, here's my calendar:".
-- It must feel like a natural next step for this person, not a stock line. Never reuse the same wording across emails. Mention their firm or the topic of the question.
-- Same rules as the body: no em dashes, no exclamation marks, never "quick call", minutes, "free", "love to", and none of the spam-filter words. The body itself still never asks for a call; only this cta line does.
+- Also write "cta": ONE or TWO short sentences (under 35 words) that clearly and politely ask the reader to connect on a call, tied to the specific topic of THIS email. The system adds a separate booking-link line right after it, so do not mention the link, a URL or "here".
+- Pick ONE of these three styles and vary it from email to email, rewording it to the topic and firm:
+  1. Direct ask: "Would it be possible to connect over a quick call to discuss how [firm] handles [topic]?"
+  2. Relationship: "I would be happy to connect with you to understand how [firm] approaches [topic]."
+  3. Introduction: "I would welcome a no-obligation introductory call where Finsmart can explain how we support firms with [topic]."
+- Be clear that a call is what you are asking for. No vague lines such as "a conversation may be simpler". No exaggerated claims about results, no client names, no numbers about what we have done.
+- Do not begin with "If it's easier" or "If you want to". No em dashes, no exclamation marks, no minutes, no "free", none of the spam-filter words. The body itself still does not ask for a call; only this cta line does.
 
 OUTPUT: strict JSON only: {"subject":"...","body":"...","cta":"..."}`
 
@@ -109,11 +112,11 @@ export function stripSignoff(core: string, senderName: string): string {
 }
 
 const FALLBACK_CTA = [
-  'Prefer to talk it over than type it out?',
-  'A conversation may be simpler than email on this.',
-  'I would be glad to hear how you handle this over a call.',
+  'Would it be possible to connect over a quick call to discuss this?',
+  'I would be happy to connect with you to understand how your team handles this.',
+  'I would welcome a no-obligation introductory call where Finsmart can explain how we support firms like yours.',
 ]
-const LINK_LEAD = ['You can pick a time here:', 'Choose a time that suits you:', 'Book a time here:']
+const LINK_LEAD = ['Here is my calendar link:', 'You can choose a time here:', 'My calendar link, if that helps:']
 
 export function assemble(core: string, firstName: string, brief: Brief, s: AbmAgentSettings, cta?: string): string {
   const greeting = brief.variant.greeting.replace('{first}', firstName)

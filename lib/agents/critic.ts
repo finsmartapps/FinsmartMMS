@@ -9,7 +9,7 @@ export interface QaResult {
 }
 
 // Phrases that mark text as templated / LLM-written / mass outreach.
-const BANNED: { re: RegExp; why: string }[] = [
+export const BANNED: { re: RegExp; why: string }[] = [
   { re: /\bi hope this (email|message|note) finds you\b/i, why: 'generic opener "hope this finds you"' },
   { re: /\bi (came|stumbled) across\b/i, why: '"I came across" is a mass-outreach tell' },
   { re: /\b(i wanted to|i am|i\'m) (reach|reaching) out\b|\breaching out\b/i, why: '"reaching out" is a mass-outreach tell' },
@@ -25,7 +25,7 @@ const BANNED: { re: RegExp; why: string }[] = [
 
 // Claims about experience / other firms that the data can't back up. The writer is only
 // allowed to use the one account fact it was given, so these are invented.
-const UNVERIFIABLE = /\b(tell|told) me\b|\bi('ve| have) (seen|worked with|helped|talked to|spoken|heard|spent|been (doing|working))\b|\bdecades\b|\b\d+\+? years\b|\byears of experience\b|\bin my experience\b|\bwe('ve| have) (helped|worked|seen)\b|\b(our|my) (clients?|customers?)\b|\bother (\w+ ){0,2}(firms|practices|partners|cpas)\b|\bmost (\w+ ){0,3}(firms|partners|owners|directors|leaders)\b|\bfirms (like yours|i work with)\b/i
+export const UNVERIFIABLE = /\b(tell|told) me\b|\bi('ve| have) (seen|worked with|helped|talked to|spoken|heard|spent|been (doing|working))\b|\bdecades\b|\b\d+\+? years\b|\byears of experience\b|\bin my experience\b|\bwe('ve| have) (helped|worked|seen)\b|\b(our|my) (clients?|customers?)\b|\bother (\w+ ){0,2}(firms|practices|partners|cpas)\b|\bmost (\w+ ){0,3}(firms|partners|owners|directors|leaders)\b|\bfirms (like yours|i work with)\b/i
 
 const SUBJECT_BAD = /\b(free|quick|opportunity|partnership|proposal|offer|exclusive|urgent|invitation|re:|fwd:)\b/i
 
@@ -36,15 +36,14 @@ const BS = String.fromCharCode(92)
 // The call-to-action line is separate from the body: it may offer a conversation, but must still read like a person.
 export function ctaOk(cta: string): boolean {
   const t = cta.trim()
-  if (t.length < 20 || t.length > 160) return false
+  if (t.length < 20 || t.length > 220) return false
   if (/https?:\/\/|www\.|[–—]|!/.test(t)) return false
-  if (/(quick call|\d+[- ]?(min|minute)s?|free|offshore|outsourc\w*|staffing|talent|overhead|headcount)/i.test(t)) return false
-  if (BANNED.some(b => b.re.test(t)) || UNVERIFIABLE.test(t)) return false
-  if (/\bcalendar\b|\bbook(ing)?\b|\bschedule\b|\bhere\b/i.test(t)) return false
-  // Banned openers the user dislikes, plus stock "talk it through" phrasing.
-  if (/\bif (it'?s|it is) easier\b|\bif you want to\b|\btalk (it )?through\b/i.test(t)) return false
-  // No claims about what we do or what other firms do, and nothing that implies a prepared walkthrough.
-  if (/\b(how|what) (we|our|firms|other|most)\b|\bwe (handle|do|help|work|offer|have)\b|\b(walk|go) (you )?through\b|\bshow you\b|\bcompare notes\b/i.test(t)) return false
+  if (!/\b(call|connect|conversation|chat|talk)\b/i.test(t)) return false   // it must actually ask for a conversation
+  if (/\b(\d+[- ]?(min|minute)s?|free|offshore|outsourc\w*|staffing|talent|overhead|headcount|guarantee)\b/i.test(t)) return false
+  // The call ask may use "quick call" and "no-obligation introductory call"; the generic ban lists would otherwise reject them.
+  const u = t.replace(/no[- ]obligation/ig, '').replace(/quick call/ig, 'call')
+  if (BANNED.some(b => b.re.test(u)) || UNVERIFIABLE.test(u)) return false
+  if (/\bif (it'?s|it is) easier\b|\bif you want to\b|\bhttps?\b|\bcalendar\b/i.test(t)) return false
   return true
 }
 
