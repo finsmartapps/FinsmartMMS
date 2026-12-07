@@ -3,6 +3,7 @@
 // so the signature is always exactly the three lines Finsmart uses.
 
 import { llmJson } from './llm'
+import { ctaOk } from './critic'
 import type { Brief } from './strategist'
 import type { AbmAccount, AbmContact, AbmAgentSettings } from '@/lib/account-pursuit/types'
 
@@ -35,9 +36,14 @@ HOW YOU WRITE
 - Write numbers as digits (140, not one hundred forty). Use the firm's real name when it is a real name.
 - Do NOT write a greeting line (like "Hi Sam,") and do NOT write a sign-off or signature. Those are added separately.
 
-OUTPUT: strict JSON only: {"subject":"...","body":"..."}`
+THE CALL-TO-ACTION LINE (separate from the body, written by you)
+- Also write "cta": ONE short sentence (under 25 words) that offers a conversation in a way tied to THIS email, to the specific question you asked or the point you made, for example "If it's easier to talk through how your busy season staffing works, here's my calendar:" The system adds the calendar link right after it, so it MUST end with a colon and contain no link.
+- It must feel like a natural next step for this person, not a stock line. Never reuse the same wording across emails. Mention their firm or the topic of the question.
+- Same rules as the body: no em dashes, no exclamation marks, never "quick call", minutes, "free", "love to", and none of the spam-filter words. The body itself still never asks for a call; only this cta line does.
 
-export async function writeEmail(inp: WriteInput): Promise<{ subject: string; body: string; provider: string; model: string }> {
+OUTPUT: strict JSON only: {"subject":"...","body":"...","cta":"..."}`
+
+export async function writeEmail(inp: WriteInput): Promise<{ subject: string; body: string; cta: string; provider: string; model: string }> {
   const { brief, account, contact, settings } = inp
   const c = contact
   const name = `${c.first_name} ${c.last_name ?? ''}`.trim()
@@ -75,12 +81,13 @@ ${inp.instructions ? `\nEXTRA INSTRUCTION FROM THE USER: ${inp.instructions.slic
 
 Write the email now.`
 
-  const { data, provider, model } = await llmJson<{ subject?: string; body?: string }>({
+  const { data, provider, model } = await llmJson<{ subject?: string; body?: string; cta?: string }>({
     system: SYSTEM(settings), user, temperature: 0.95,
   })
   return {
     subject: (data.subject ?? '').toString().trim().replace(/^["']|["']$/g, ''),
     body: (data.body ?? '').toString().trim(),
+    cta: (data.cta ?? '').toString().trim().replace(/^["']|["']$/g, ''),
     provider, model,
   }
 }
@@ -99,10 +106,17 @@ export function stripSignoff(core: string, senderName: string): string {
   return lines.join('\n').trim()
 }
 
-export function assemble(core: string, firstName: string, brief: Brief, s: AbmAgentSettings): string {
+const FALLBACK_CTA = [
+  "If it's easier to talk it through than type it out, you can grab a time here:",
+  'Happy to go through it live if that is simpler, my calendar is here:',
+  'If a conversation works better than email, pick whatever time suits you here:',
+]
+
+export function assemble(core: string, firstName: string, brief: Brief, s: AbmAgentSettings, cta?: string): string {
   const greeting = brief.variant.greeting.replace('{first}', firstName)
   const signature = [s.sender_name, s.sender_title, s.sender_company].join('\n')
-  // Meeting link is added in code (never by the LLM), as its own line above the signature.
+  // The writer supplies a relevant lead-in sentence; the link itself is always added in code. Bad or missing lead-in -> safe fallback.
+  const lead = cta && ctaOk(cta) ? cta.replace(/[\s.]+$/, '').replace(/:?$/, ':') : FALLBACK_CTA[(firstName.length + brief.step) % FALLBACK_CTA.length]
   const link = process.env.ABM_MEETING_LINK || 'https://finsmartaccounting.com/schedule-a-call/'
-  return `${greeting}\n\n${stripSignoff(core, s.sender_name)}\n\nIf easier, you can pick a time here: ${link}\n\n${signature}`
+  return `${greeting}\n\n${stripSignoff(core, s.sender_name)}\n\n${lead} ${link}\n\nRegards,\n${signature}`
 }

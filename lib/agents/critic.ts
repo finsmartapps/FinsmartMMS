@@ -33,6 +33,16 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u
 
 const BS = String.fromCharCode(92)
 
+// The call-to-action line is separate from the body: it may offer a conversation, but must still read like a person.
+export function ctaOk(cta: string): boolean {
+  const t = cta.trim()
+  if (t.length < 20 || t.length > 160) return false
+  if (/https?:\/\/|www\.|[–—]|!/.test(t)) return false
+  if (/(quick call|\d+[- ]?(min|minute)s?|free|offshore|outsourc\w*|staffing|talent|overhead|headcount)/i.test(t)) return false
+  if (BANNED.some(b => b.re.test(t)) || UNVERIFIABLE.test(t)) return false
+  return true
+}
+
 export function wordCount(s: string): number {
   return (s.match(/\b[\w'’-]+\b/g) ?? []).length
 }
@@ -59,9 +69,9 @@ export function similarity(a: string, b: string): number {
 // Remove greeting line + signature so we compare only the written part.
 export function stripFrame(text: string, senderName: string): string {
   let t = text.trim()
-  const sig = t.lastIndexOf(`\n\n${senderName}`)
+  const sig = Math.max(t.lastIndexOf(`\n\nRegards,\n${senderName}`), t.lastIndexOf(`\n\n${senderName}`))
   if (sig > 0) t = t.slice(0, sig)
-  t = t.replace(/\n*If easier, you can pick a time here: \S+\s*$/i, '')
+  t = t.replace(/\n*[^\n]*https?:\/\/\S+\s*$/i, '')
   t = t.replace(/^(hi|hello|hey)?\s*[\w'’-]+,\s*\n+/i, '')
   return t.trim()
 }

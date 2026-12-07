@@ -91,7 +91,7 @@ export async function generateEmailDraft(inp: PipelineInput): Promise<PipelineRe
 
     const result: PipelineResult = {
       subject: w.subject,
-      body: assemble(w.body, inp.contact.first_name, brief, inp.settings),
+      body: assemble(w.body, inp.contact.first_name, brief, inp.settings, w.cta),
       qa, brief, provider: w.provider, model: w.model, attempts: attempt,
     }
     if (!best || qa.score > best.qa.score) best = result

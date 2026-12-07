@@ -68,9 +68,9 @@ export function signatureHtml(): string {
 
 // Plain-text draft (greeting + body + 3-line text signature) -> HTML email with the card in place of the text signature.
 export function htmlFromPlain(body: string, senderName: string): string {
-  const cut = body.lastIndexOf(`\n\n${senderName}`)
+  const cut = Math.max(body.lastIndexOf(`\n\nRegards,\n${senderName}`), body.lastIndexOf(`\n\n${senderName}`))
   const core = (cut > 0 ? body.slice(0, cut) : body).trim()
   const paras = core.split(/\n{2,}/).map(p =>
     `<p style="margin:0 0 14px 0;">${esc(p).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>').replace(/\n/g, '<br>')}</p>`).join('')
-  return `<div style="font-size:14px;line-height:1.5;color:#222;${F}">${paras}<div style="margin-top:20px;">${signatureHtml()}</div></div>`
+  return `<div style="font-size:14px;line-height:1.5;color:#222;${F}">${paras}<p style="margin:0 0 12px 0;">Regards,</p>${signatureHtml()}</div>`
 }
