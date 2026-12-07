@@ -1,5 +1,5 @@
 // Outreach mailer — a SEPARATE mailbox from the system mailer in lib/email.ts.
-// Plain text only: no HTML, no tracking pixel, no wrapped links (all cold-email deliverability killers).
+// Plain text always; an optional HTML part carries the branded signature. No tracking pixel, no wrapped links (deliverability killers).
 // Configure with ABM_SMTP_HOST / ABM_SMTP_PORT / ABM_SMTP_USER / ABM_SMTP_PASS. No default host on
 // purpose: sending from the wrong provider fails SPF/DMARC and lands in spam, so it must be explicit.
 
@@ -9,6 +9,7 @@ export interface OutboundMail {
   to: string
   subject: string
   text: string
+  html?: string
   fromName: string
   inReplyTo?: string | null
   references?: string[]
@@ -42,6 +43,7 @@ export async function sendPlain(m: OutboundMail): Promise<{ messageId: string }>
     to: m.to,
     subject: m.subject,
     text: m.text,
+    html: m.html,
     inReplyTo: m.inReplyTo ?? undefined,
     references: m.references?.length ? m.references : undefined,
   })

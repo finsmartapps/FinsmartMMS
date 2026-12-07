@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { sendApprovedDrafts } from '@/lib/agents/sender'
 import { sendPlain, mailerConfigured } from '@/lib/agents/mailer'
+import { htmlFromPlain } from '@/lib/agents/signature'
 
 // POST { mode: 'now' | 'test' }
 //   test: emails the draft to YOUR OWN address (subject prefixed [TEST]) so you can check inbox placement.
@@ -34,7 +35,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const testTo = process.env.ABM_TEST_EMAIL || user.email
     if (!testTo) return NextResponse.json({ error: 'No test address. Set ABM_TEST_EMAIL.' }, { status: 400 })
     try {
-      await sendPlain({ to: testTo, subject: `[TEST] ${draft.subject ?? ''}`.trim(), text: draft.body, fromName: settings.sender_name })
+      await sendPlain({ to: testTo, subject: `[TEST] ${draft.subject ?? ''}`.trim(), text: draft.body, html: htmlFromPlain(draft.body, settings.sender_name), fromName: settings.sender_name })
       return NextResponse.json({ ok: true, message: `Test sent to ${testTo}. Check the inbox (and spam) to see where it lands.` })
     } catch (e) {
       return NextResponse.json({ error: `SMTP error: ${(e as Error).message.slice(0, 200)}` }, { status: 502 })

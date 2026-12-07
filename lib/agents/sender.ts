@@ -4,6 +4,7 @@
 // Runs from the cron endpoint (a few per run, spread over the day) or "Send now" on a single draft.
 
 import { sendPlain, mailerConfigured } from './mailer'
+import { htmlFromPlain } from './signature'
 import { localClock } from './clock'
 import type { AbmAgentSettings } from '@/lib/account-pursuit/types'
 
@@ -77,7 +78,7 @@ async function deliverOne(db: Db, draft: any, settings: AbmAgentSettings, startI
 
   let messageId = ''
   try {
-    const r = await sendPlain({ to, subject, text: draft.body, fromName: settings.sender_name, inReplyTo, references })
+    const r = await sendPlain({ to, subject, text: draft.body, html: htmlFromPlain(draft.body, settings.sender_name), fromName: settings.sender_name, inReplyTo, references })
     messageId = r.messageId
   } catch (e) {
     return fail(`SMTP error: ${(e as Error).message.slice(0, 200)}`)
