@@ -96,7 +96,9 @@ function buildPrompt(docs: Doc[], account: AbmAccount, contact: AbmContact): { s
     budget -= t.length
     blocks.push(`[${d.id}] (${d.kind}${d.date ? `, ${d.date}` : ''}) ${d.url}\n${t}`)
   }
-  const system = `You are a careful B2B research analyst. You extract facts ONLY from the SOURCES provided. You never use outside knowledge and never guess.
+  const system = `You are a careful B2B research analyst who thinks like a seasoned CMO. You extract facts ONLY from the SOURCES provided. You never use outside knowledge and never guess.
+
+Think like a CMO deciding what is worth building an outreach on. Ask of every fact: does it show real commercial pressure or movement at this firm that would make accounting capacity relevant right now (a merger or integration, fast growth, new offices or service lines, a hiring push, leadership change, busy-season exposure, a software change)? Rank by that. A fresh, concrete, verifiable event beats evergreen marketing language, and a fact about THIS contact's own remit beats a generic firm fact. Prefer the firm's own words over third-party framing. Skip vanity items (awards without growth context, generic mission statements) unless nothing stronger exists. This changes only which facts you pick and how you order them: every fact still needs a word-for-word quote.
 
 Collect only professional / business facts that would let a salesperson write a relevant, specific email to this firm:
 - trigger: acquisition, merger, new office, new partner, leadership change, rebrand, major client/win, new service line
