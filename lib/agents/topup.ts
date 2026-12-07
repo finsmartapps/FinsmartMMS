@@ -7,7 +7,7 @@ import { createEmailDraft } from './draft-service'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Db = any
 
-export const TOPUP_TARGET = Number(process.env.ABM_TOPUP_TARGET || 12)
+export const TOPUP_TARGET = Number(process.env.ABM_TOPUP_TARGET || 30)
 
 const TIER_RANK: Record<string, number> = { A: 0, B: 1, C: 2 }
 const seniorRank = (job: string | null) => (/(owner|founder|partner|ceo|president|principal|managing|coo|cfo|director)/i.test(job ?? '') ? 0 : 1)
