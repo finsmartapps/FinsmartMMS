@@ -38,8 +38,8 @@ HOW YOU WRITE
 - Do NOT write a greeting line (like "Hi Sam,") and do NOT write a sign-off or signature. Those are added separately.
 
 THE CALL-TO-ACTION LINE (separate from the body, written by you)
-- Also write "cta": ONE short sentence (under 25 words) that offers a conversation in a way tied to THIS email, to the specific question you asked or the point you made, for example "If it's easier to talk through how your busy season staffing works, here's my calendar:" The system adds the calendar link right after it, so it MUST end with a colon and contain no link.
-- It invites THEM to talk about THEIR situation (the thing your question asked). It never claims what we do or how we do it, never says what other firms do, and never implies there is a demo, walkthrough or material to go through. Good: "If it's easier to talk through how your team covers busy season, here's my calendar:". Bad: "Happy to show how we handle this, here's my calendar:".
+- Also write "cta": ONE short sentence (under 25 words) that offers a conversation in a way tied to THIS email, to the specific question you asked or the point you made, for example "I'd be curious to hear how your team covers busy season, my calendar is here:" The system adds the calendar link right after it, so it MUST end with a colon and contain no link.
+- It invites THEM to talk about THEIR situation (the thing your question asked). It never claims what we do or how we do it, never says what other firms do, and never implies there is a demo, walkthrough or material to go through. Good: "I would like to hear how your team covers busy season, my calendar is here:". Vary the opening every time; never begin with "If it's easier", "If you want to" or "Happy to". Bad: "Happy to show how we handle this, here's my calendar:".
 - It must feel like a natural next step for this person, not a stock line. Never reuse the same wording across emails. Mention their firm or the topic of the question.
 - Same rules as the body: no em dashes, no exclamation marks, never "quick call", minutes, "free", "love to", and none of the spam-filter words. The body itself still never asks for a call; only this cta line does.
 
@@ -109,7 +109,7 @@ export function stripSignoff(core: string, senderName: string): string {
 }
 
 const FALLBACK_CTA = [
-  "If it's easier to talk than to type, here's my calendar:",
+  'Prefer to talk it over? My calendar is here:',
   'If a conversation suits you better than email, you can pick a time here:',
   "Happy to hear how you handle this over a call, here's my calendar:",
 ]
