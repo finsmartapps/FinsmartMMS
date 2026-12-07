@@ -40,6 +40,7 @@ export function ctaOk(cta: string): boolean {
   if (/https?:\/\/|www\.|[–—]|!/.test(t)) return false
   if (/(quick call|\d+[- ]?(min|minute)s?|free|offshore|outsourc\w*|staffing|talent|overhead|headcount)/i.test(t)) return false
   if (BANNED.some(b => b.re.test(t)) || UNVERIFIABLE.test(t)) return false
+  if (/\bcalendar\b|\bbook(ing)?\b|\bschedule\b|\bhere\b/i.test(t)) return false
   // Banned openers the user dislikes, plus stock "talk it through" phrasing.
   if (/\bif (it'?s|it is) easier\b|\bif you want to\b|\btalk (it )?through\b/i.test(t)) return false
   // No claims about what we do or what other firms do, and nothing that implies a prepared walkthrough.

@@ -38,8 +38,8 @@ HOW YOU WRITE
 - Do NOT write a greeting line (like "Hi Sam,") and do NOT write a sign-off or signature. Those are added separately.
 
 THE CALL-TO-ACTION LINE (separate from the body, written by you)
-- Also write "cta": ONE short sentence (under 25 words) that offers a conversation in a way tied to THIS email, to the specific question you asked or the point you made, for example "I'd be curious to hear how your team covers busy season, my calendar is here:" The system adds the calendar link right after it, so it MUST end with a colon and contain no link.
-- It invites THEM to talk about THEIR situation (the thing your question asked). It never claims what we do or how we do it, never says what other firms do, and never implies there is a demo, walkthrough or material to go through. Good: "I would like to hear how your team covers busy season, my calendar is here:". Vary the opening every time; never begin with "If it's easier", "If you want to" or "Happy to". Bad: "Happy to show how we handle this, here's my calendar:".
+- Also write "cta": ONE short sentence (under 25 words) that offers a conversation in a way tied to THIS email, to the specific question you asked or the point you made, for example "I'd be curious to hear how your team covers busy season." It MUST end with a full stop and must NOT mention a calendar, a link, "here" or a time: the system adds a separate short line with the booking link after it.
+- It invites THEM to talk about THEIR situation (the thing your question asked). It never claims what we do or how we do it, never says what other firms do, and never implies there is a demo, walkthrough or material to go through. Good: "I would like to hear how your team covers busy season." Vary the opening and the structure every time; never begin with "If it's easier", "If you want to" or "Happy to". Bad: "Happy to show how we handle this, here's my calendar:".
 - It must feel like a natural next step for this person, not a stock line. Never reuse the same wording across emails. Mention their firm or the topic of the question.
 - Same rules as the body: no em dashes, no exclamation marks, never "quick call", minutes, "free", "love to", and none of the spam-filter words. The body itself still never asks for a call; only this cta line does.
 
@@ -109,16 +109,17 @@ export function stripSignoff(core: string, senderName: string): string {
 }
 
 const FALLBACK_CTA = [
-  'Prefer to talk it over? My calendar is here:',
-  'If a conversation suits you better than email, you can pick a time here:',
-  "Happy to hear how you handle this over a call, here's my calendar:",
+  'Prefer to talk it over than type it out?',
+  'A conversation may be simpler than email on this.',
+  'I would be glad to hear how you handle this over a call.',
 ]
+const LINK_LEAD = ['You can pick a time here:', 'Choose a time that suits you:', 'Book a time here:']
 
 export function assemble(core: string, firstName: string, brief: Brief, s: AbmAgentSettings, cta?: string): string {
   const greeting = brief.variant.greeting.replace('{first}', firstName)
   const signature = [s.sender_name, s.sender_title, s.sender_company].join('\n')
   // The writer supplies a relevant lead-in sentence; the link itself is always added in code. Bad or missing lead-in -> safe fallback.
-  const lead = cta && ctaOk(cta) ? cta.replace(/[\s.]+$/, '').replace(/:?$/, ':') : FALLBACK_CTA[(firstName.length + brief.step) % FALLBACK_CTA.length]
+  const lead = cta && ctaOk(cta) ? cta.replace(/[\s:,;]+$/, '').replace(/\.?$/, '.') : FALLBACK_CTA[(firstName.length + brief.step) % FALLBACK_CTA.length]
   const link = process.env.ABM_MEETING_LINK || 'https://finsmartaccounting.com/schedule-a-call/'
-  return `${greeting}\n\n${stripSignoff(core, s.sender_name)}\n\n${lead} ${link}\n\nRegards,\n${signature}`
+  return `${greeting}\n\n${stripSignoff(core, s.sender_name)}\n\n${lead}\n${LINK_LEAD[(firstName.length + brief.step) % LINK_LEAD.length]} ${link}\n\nRegards,\n${signature}`
 }
