@@ -122,7 +122,7 @@ export function assemble(core: string, firstName: string, brief: Brief, s: AbmAg
   const greeting = brief.variant.greeting.replace('{first}', firstName)
   const signature = [s.sender_name, s.sender_title, s.sender_company].join('\n')
   // The writer supplies a relevant lead-in sentence; the link itself is always added in code. Bad or missing lead-in -> safe fallback.
-  const lead = cta && ctaOk(cta) ? cta.replace(/[\s:,;]+$/, '').replace(/\.?$/, '.') : FALLBACK_CTA[(firstName.length + brief.step) % FALLBACK_CTA.length]
+  const lead = cta && ctaOk(cta) ? cta.replace(/[\s:,;]+$/, '').replace(/([^.?])$/, '$1.') : FALLBACK_CTA[(firstName.length + brief.step) % FALLBACK_CTA.length]
   const link = process.env.ABM_MEETING_LINK || 'https://finsmartaccounting.com/schedule-a-call/'
   return `${greeting}\n\n${stripSignoff(core, s.sender_name)}\n\n${lead}\n${LINK_LEAD[(firstName.length + brief.step) % LINK_LEAD.length]} ${link}\n\nRegards,\n${signature}`
 }
