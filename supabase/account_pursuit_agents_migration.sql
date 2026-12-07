@@ -54,7 +54,7 @@ create table if not exists public.abm_agent_settings (
   timezone        text    not null default 'America/New_York',
   kill_switch     boolean not null default false,   -- true = nothing sends
   sender_name     text    not null default 'Piyush Devnani',
-  sender_title    text    not null default 'Sr. Business Strategist',
+  sender_title    text    not null default 'Business Development Manager',
   sender_company  text    not null default 'Finsmart Accounting',
   sender_email    text    default 'piyush.d@finsmartaccounting.net',
   updated_at      timestamptz not null default now(),
