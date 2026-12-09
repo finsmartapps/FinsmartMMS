@@ -170,11 +170,15 @@ export function TaskPanel() {
                     value={task.project_id ?? ''}
                     onChange={async e => {
                       const pid = e.target.value || null
-                      await patch({ project_id: pid, section_id: null })
                       if (pid) {
                         const { data } = await db.from('pms_sections').select('*').eq('project_id', pid).order('position')
-                        setSections((data ?? []) as Section[])
-                      } else setSections([])
+                        const secs = (data ?? []) as Section[]
+                        setSections(secs)
+                        await patch({ project_id: pid, section_id: secs[0]?.id ?? null })
+                      } else {
+                        setSections([])
+                        await patch({ project_id: null, section_id: null })
+                      }
                     }}
                     className="rounded-md border border-transparent bg-transparent py-1 pr-2 text-slate-800 hover:border-slate-200 focus:outline-none"
                   >
