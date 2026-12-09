@@ -12,7 +12,7 @@ export default async function PmsLayout({ children }: { children: React.ReactNod
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('name, role, has_pms, is_active')
+    .select('name, role, has_pms, is_active, has_sales, has_marketing, has_warehouse, has_advocacy, has_ms_social, has_account_pursuit')
     .eq('id', user.id)
     .single()
 
@@ -30,5 +30,5 @@ export default async function PmsLayout({ children }: { children: React.ReactNod
     )
   }
 
-  return <PmsShell me={{ id: user.id, name: profile.name, isAdmin: profile.role === 'admin' }}>{children}</PmsShell>
+  return <PmsShell me={{ id: user.id, name: profile.name, isAdmin: profile.role === 'admin', hasMms: Boolean(profile.has_sales || profile.has_marketing || profile.has_warehouse || profile.has_advocacy || profile.has_ms_social || profile.has_account_pursuit) }}>{children}</PmsShell>
 }

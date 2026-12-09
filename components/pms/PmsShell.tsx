@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { BarChart3, Bell, CheckCircle2, Home, LayoutGrid, Menu, Plus, Search, Users, X, ArrowLeft } from 'lucide-react'
+import { BarChart3, Bell, CheckCircle2, Home, LayoutGrid, LogOut, Menu, Plus, Search, Users, X, ArrowLeft } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { createProject, createTask, nextPosition } from '@/lib/pms/data'
 import { PROJECT_COLORS } from '@/lib/pms/types'
@@ -12,7 +12,7 @@ import { PmsProvider, usePms } from './PmsContext'
 import { TaskPanel } from './TaskPanel'
 import { Avatar } from './Bits'
 
-export function PmsShell({ me, children }: { me: { id: string; name: string; isAdmin: boolean }; children: React.ReactNode }) {
+export function PmsShell({ me, children }: { me: { id: string; name: string; isAdmin: boolean; hasMms: boolean }; children: React.ReactNode }) {
   return (
     <Suspense fallback={<div className="min-h-screen bg-white" />}>
       <PmsProvider me={me}>
@@ -105,9 +105,17 @@ function Sidebar() {
       </div>
 
       <div className="space-y-2 border-t border-white/10 p-3">
-        <Link href="/" className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10">
-          <ArrowLeft size={14} /> Back to FinsmartHQ
-        </Link>
+        {me.hasMms && (
+          <Link href="/" className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10">
+            <ArrowLeft size={14} /> Back to FinsmartHQ
+          </Link>
+        )}
+        <button
+          onClick={async () => { await createClient().auth.signOut(); window.location.href = '/login' }}
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white"
+        >
+          <LogOut size={14} /> Log out
+        </button>
         <div className="flex items-center gap-2.5 px-3 py-1">
           <Avatar m={{ id: me.id, name: me.name, email: '' }} size={26} />
           <span className="truncate text-xs font-semibold text-white">{me.name}</span>

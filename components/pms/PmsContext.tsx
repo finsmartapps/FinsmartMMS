@@ -7,7 +7,7 @@ import { fetchProjects, fetchTeam } from '@/lib/pms/data'
 import type { Member, Project } from '@/lib/pms/types'
 
 interface Ctx {
-  me: { id: string; name: string; isAdmin: boolean }
+  me: { id: string; name: string; isAdmin: boolean; hasMms: boolean }
   team: Member[]
   projects: Project[]
   refreshProjects: () => Promise<void>
