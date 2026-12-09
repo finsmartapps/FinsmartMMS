@@ -45,7 +45,7 @@ export default function ProjectPage() {
   useEffect(() => { reload() }, [reload, version])
 
   if (projects.length && !project) return <p className="p-8 text-sm text-slate-500">Project not found.</p>
-  if (!project) return <p className="p-8 text-sm text-slate-400">Loading…</p>
+  if (!project) return <p className="p-8 text-sm text-slate-500">Loading…</p>
 
   const common = { project, sections, tasks, reload }
   const st = STATUS_META[project.status]
@@ -59,21 +59,21 @@ export default function ProjectPage() {
             key={project.id}
             defaultValue={project.name}
             onBlur={async e => { const v = e.target.value.trim(); if (v && v !== project.name) { await db.from('pms_projects').update({ name: v }).eq('id', id); refreshProjects() } }}
-            className="min-w-0 flex-1 rounded-lg bg-transparent px-1 text-2xl font-extrabold tracking-tight text-slate-900 outline-none focus:bg-slate-100"
+            className="min-w-0 flex-1 rounded-lg bg-transparent px-1 text-3xl font-extrabold tracking-tight text-slate-900 outline-none focus:bg-slate-100"
           />
           <Pill label={st.label} color={st.color} bg={st.bg} />
           <button
             onClick={async () => { if (confirm('Archive this project? It will be hidden from the sidebar.')) { await db.from('pms_projects').update({ is_archived: true }).eq('id', id); await refreshProjects(); router.push('/pms') } }}
-            className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700" title="Archive project"
+            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700" title="Archive project"
           ><Archive size={16} /></button>
         </div>
 
-        <div className="mt-4 flex gap-1 overflow-x-auto border-b border-slate-200">
+        <div className="mt-4 flex gap-1 overflow-x-auto border-b border-slate-300">
           {TABS.map(t => (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors ${tab === t.id ? 'border-red-600 text-red-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+              className={`flex shrink-0 items-center gap-1.5 border-b-[3px] px-4 py-3 text-[15px] font-bold transition-colors ${tab === t.id ? 'border-red-600 text-red-700' : 'border-transparent text-slate-600 hover:text-slate-900'}`}
             >
               <t.icon size={15} />{t.label}
             </button>
@@ -82,9 +82,9 @@ export default function ProjectPage() {
       </div>
 
       <div className="pt-4">
-        {!loaded ? <p className="px-8 text-sm text-slate-400">Loading…</p> : (
+        {!loaded ? <p className="px-8 text-sm text-slate-500">Loading…</p> : (
           <>
-            {tab === 'list' && <ListView {...common} />}
+            {tab === 'list' && <div className="mx-4 rounded-xl border border-slate-200 bg-white pb-4 pt-1 shadow-sm md:mx-8"><ListView {...common} /></div>}
             {tab === 'board' && <BoardView {...common} />}
             {tab === 'timeline' && <TimelineView tasks={tasks} color={project.color} />}
             {tab === 'calendar' && <CalendarView tasks={tasks} color={project.color} />}

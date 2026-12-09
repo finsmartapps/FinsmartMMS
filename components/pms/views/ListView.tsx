@@ -48,8 +48,8 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
   }
 
   return (
-    <div className="px-4 pb-24 md:px-8">
-      <div className="hidden grid-cols-[minmax(0,1fr)_150px_110px_90px] items-center gap-3 border-b border-slate-200 px-2 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-400 md:grid">
+    <div className="px-4 pb-2 md:px-6">
+      <div className="hidden grid-cols-[minmax(0,1fr)_150px_110px_90px] items-center gap-3 mt-2 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold uppercase tracking-wide text-slate-600 md:grid">
         <span>Task name</span><span>Assignee</span><span>Due date</span><span>Priority</span>
       </div>
 
@@ -59,21 +59,21 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
         return (
           <div key={key} className="mt-4">
             <div className="group flex items-center gap-1.5">
-              <button onClick={() => setCollapsed({ ...collapsed, [key]: open })} className="rounded p-1 text-slate-400 hover:bg-slate-100">
+              <button onClick={() => setCollapsed({ ...collapsed, [key]: open })} className="rounded p-1 text-slate-500 hover:bg-slate-100">
                 {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
               </button>
               {g.id ? (
                 <input
                   defaultValue={g.name}
                   onBlur={async e => { const v = e.target.value.trim(); if (v && v !== g.name) { await db.from('pms_sections').update({ name: v }).eq('id', g.id!); reload() } }}
-                  className="rounded bg-transparent px-1 text-[15px] font-bold text-slate-900 outline-none focus:bg-slate-100"
+                  className="rounded bg-transparent px-1 text-base font-extrabold text-slate-900 outline-none focus:bg-slate-100"
                 />
-              ) : <span className="px-1 text-[15px] font-bold text-slate-900">{g.name}</span>}
-              <span className="text-xs text-slate-400">{g.items.length}</span>
+              ) : <span className="px-1 text-base font-extrabold text-slate-900">{g.name}</span>}
+              <span className="text-xs text-slate-500">{g.items.length}</span>
               {g.id && (
                 <button
                   onClick={async () => { if (confirm(`Delete section "${g.name}"? Its tasks stay in the project.`)) { await db.from('pms_sections').delete().eq('id', g.id!); reload() } }}
-                  className="ml-1 hidden text-[11px] text-slate-300 hover:text-red-500 group-hover:inline"
+                  className="ml-1 hidden text-[11px] text-slate-400 hover:text-red-500 group-hover:inline"
                 >delete</button>
               )}
             </div>
@@ -91,8 +91,8 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
                         <CheckCircle done={t.completed} onToggle={() => toggle(t)} />
-                        <span className={`truncate text-sm ${t.completed ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{t.title}</span>
-                        {subs && <span className="flex shrink-0 items-center gap-1 text-[11px] text-slate-400"><ListChecks size={12} />{subs}</span>}
+                        <span className={`truncate text-[15px] ${t.completed ? 'text-slate-500 line-through' : 'text-slate-800'}`}>{t.title}</span>
+                        {subs && <span className="flex shrink-0 items-center gap-1 text-[11px] text-slate-500"><ListChecks size={12} />{subs}</span>}
                       </div>
                       <div className="hidden items-center gap-2 md:flex">
                         <Avatar m={member(t.assignee_id)} size={22} />
@@ -105,13 +105,13 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
                   )
                 })}
                 <div className="flex items-center gap-2.5 px-2 py-2">
-                  <Plus size={16} className="text-slate-300" />
+                  <Plus size={16} className="text-red-500" />
                   <input
                     value={drafts[key] ?? ''}
                     onChange={e => setDrafts({ ...drafts, [key]: e.target.value })}
                     onKeyDown={e => e.key === 'Enter' && add(g.id, g.items)}
                     placeholder="Add task…"
-                    className="w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
+                    className="w-full bg-transparent text-sm font-medium outline-none placeholder:font-semibold placeholder:text-red-500/80"
                   />
                 </div>
               </div>
@@ -126,7 +126,7 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
           onChange={e => setNewSection(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && addSection()}
           placeholder="+ Add section"
-          className="rounded-lg border border-dashed border-slate-300 bg-transparent px-3 py-1.5 text-sm outline-none placeholder:text-slate-400 focus:border-red-300"
+          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium outline-none placeholder:font-semibold placeholder:text-slate-600 focus:border-red-400"
         />
       </div>
     </div>

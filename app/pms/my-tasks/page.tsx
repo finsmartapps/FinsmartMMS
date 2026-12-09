@@ -46,7 +46,7 @@ export default function MyTasksPage() {
     return (
       <div onClick={() => openTask(t.id)} className="flex cursor-pointer items-center gap-3 border-b border-slate-100 px-2 py-2.5 hover:bg-slate-50">
         <CheckCircle done={t.completed} onToggle={async () => { await updateTask(db, t.id, { completed: !t.completed }); load(); bump() }} />
-        <span className={`flex-1 truncate text-sm ${t.completed ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{t.title}</span>
+        <span className={`flex-1 truncate text-sm ${t.completed ? 'text-slate-500 line-through' : 'text-slate-800'}`}>{t.title}</span>
         {p && <span className="hidden rounded-md px-2 py-0.5 text-[11px] font-semibold text-white sm:inline" style={{ background: p.color }}>{p.name}</span>}
         <span className={`w-20 text-right text-xs font-medium ${due ? TONE_CLASS[due.tone] : ''}`}>{due?.text}</span>
       </div>
@@ -57,8 +57,8 @@ export default function MyTasksPage() {
     <div className="mx-auto max-w-4xl px-4 py-6 md:px-8">
       <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">My tasks</h1>
       <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-        <Plus size={16} className="text-slate-400" />
-        <input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} placeholder="Add a task for today…" className="w-full bg-transparent text-sm outline-none placeholder:text-slate-400" />
+        <Plus size={16} className="text-slate-500" />
+        <input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} placeholder="Add a task for today…" className="w-full bg-transparent text-sm outline-none placeholder:text-slate-500" />
       </div>
 
       {open.length === 0 && <Empty title="You are all caught up" hint="Tasks assigned to you will appear here." />}
@@ -67,7 +67,7 @@ export default function MyTasksPage() {
         if (!items.length) return null
         return (
           <section key={b} className="mt-6">
-            <h2 className={`mb-1 text-sm font-bold ${b === 'Overdue' ? 'text-red-600' : 'text-slate-900'}`}>{b} <span className="font-medium text-slate-400">{items.length}</span></h2>
+            <h2 className={`mb-1 text-sm font-bold ${b === 'Overdue' ? 'text-red-600' : 'text-slate-900'}`}>{b} <span className="font-medium text-slate-500">{items.length}</span></h2>
             {items.map(t => <Row key={t.id} t={t} />)}
           </section>
         )

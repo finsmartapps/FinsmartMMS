@@ -8,7 +8,7 @@ export function Avatar({ m, size = 24 }: { m?: Member | null; size?: number }) {
   if (!m) {
     return (
       <span
-        className="inline-flex items-center justify-center rounded-full border border-dashed border-slate-300 text-slate-300"
+        className="inline-flex items-center justify-center rounded-full border border-dashed border-slate-300 text-slate-400"
         style={{ width: size, height: size, fontSize: size * 0.42 }}
         title="Unassigned"
       >

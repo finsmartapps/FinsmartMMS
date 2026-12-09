@@ -11,7 +11,7 @@ import { usePms } from '../PmsContext'
 export function Stat({ label, value, tone }: { label: string; value: string | number; tone?: string }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">{label}</p>
+      <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{label}</p>
       <p className={`mt-1 text-2xl font-extrabold ${tone ?? 'text-slate-900'}`}>{value}</p>
     </div>
   )
@@ -43,29 +43,29 @@ export function OverviewView({ project, sections, tasks, reload }: { project: Pr
       <div className="rounded-xl border border-slate-200 bg-white p-5">
         <div className="mb-4 flex flex-wrap items-center gap-4">
           <div>
-            <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">Status</p>
+            <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">Status</p>
             <select value={project.status} onChange={e => save({ status: e.target.value as ProjectStatus })}
               className="rounded-lg border px-2.5 py-1.5 text-sm font-semibold" style={{ color: STATUS_META[project.status].color, background: STATUS_META[project.status].bg, borderColor: 'transparent' }}>
               {Object.entries(STATUS_META).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             </select>
           </div>
           <div>
-            <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">Owner</p>
+            <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">Owner</p>
             <select value={project.owner_id ?? ''} onChange={e => save({ owner_id: e.target.value || null })} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm">
               <option value="">No owner</option>
               {team.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
           </div>
           <div>
-            <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">Start</p>
+            <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">Start</p>
             <input type="date" value={project.start_date ?? ''} onChange={e => save({ start_date: e.target.value || null })} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm" />
           </div>
           <div>
-            <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">Due</p>
+            <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">Due</p>
             <input type="date" value={project.due_date ?? ''} onChange={e => save({ due_date: e.target.value || null })} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm" />
           </div>
         </div>
-        <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">Description</p>
+        <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">Description</p>
         <textarea defaultValue={project.description ?? ''} onBlur={e => e.target.value !== (project.description ?? '') && save({ description: e.target.value || null })} rows={3}
           placeholder="What is this project for?" className="w-full resize-y rounded-lg border border-slate-200 p-3 text-sm outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100" />
         <div className="mt-4">

@@ -71,7 +71,7 @@ export function BoardView({ project, sections, tasks, reload }: { project: Proje
         ))}
         <div className="w-72 shrink-0">
           <input value={newSection} onChange={e => setNewSection(e.target.value)} onKeyDown={e => e.key === 'Enter' && addSection()} placeholder="+ Add section"
-            className="w-full rounded-xl border border-dashed border-slate-300 bg-transparent px-3 py-2.5 text-sm outline-none placeholder:text-slate-400 focus:border-red-300" />
+            className="w-full rounded-xl border border-dashed border-slate-300 bg-transparent px-3 py-2.5 text-sm outline-none placeholder:text-slate-500 focus:border-red-300" />
         </div>
       </div>
       <DragOverlay>{active && <Card task={active} overlay />}</DragOverlay>
@@ -83,7 +83,7 @@ function Column({ id, name, tasks, onAdd }: { id: string | null; name: string; t
   const { setNodeRef, isOver } = useDroppable({ id: `col:${id ?? 'none'}` })
   const [draft, setDraft] = useState('')
   return (
-    <div ref={setNodeRef} className={`flex w-72 shrink-0 flex-col rounded-2xl p-2 transition-colors ${isOver ? 'bg-red-50/70' : 'bg-slate-100/70'}`}>
+    <div ref={setNodeRef} className={`flex w-72 shrink-0 flex-col rounded-2xl p-2 transition-colors ${isOver ? 'bg-red-100/80' : 'bg-slate-200/80'}`}>
       <div className="flex items-center gap-2 px-2 py-1.5">
         <h3 className="text-sm font-bold text-slate-800">{name}</h3>
         <span className="rounded-full bg-white px-1.5 text-[11px] font-semibold text-slate-500">{tasks.length}</span>
@@ -92,10 +92,10 @@ function Column({ id, name, tasks, onAdd }: { id: string | null; name: string; t
         {tasks.map(t => <Card key={t.id} task={t} />)}
       </div>
       <div className="mt-2 flex items-center gap-2 rounded-xl px-2 py-2">
-        <Plus size={15} className="text-slate-400" />
+        <Plus size={15} className="text-slate-500" />
         <input value={draft} onChange={e => setDraft(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && draft.trim()) { onAdd(draft.trim()); setDraft('') } }}
-          placeholder="Add task" className="w-full bg-transparent text-sm outline-none placeholder:text-slate-400" />
+          placeholder="Add task" className="w-full bg-transparent text-sm outline-none placeholder:text-slate-500" />
       </div>
     </div>
   )
@@ -117,7 +117,7 @@ function Card({ task, overlay }: { task: Task; overlay?: boolean }) {
     >
       <div className="flex items-start gap-2">
         <CheckCircle done={task.completed} size={16} onToggle={async () => { await updateTask(db, task.id, { completed: !task.completed }); bump() }} />
-        <p className={`text-sm leading-snug ${task.completed ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{task.title}</p>
+        <p className={`text-sm leading-snug ${task.completed ? 'text-slate-500 line-through' : 'text-slate-800'}`}>{task.title}</p>
       </div>
       <div className="mt-2.5 flex items-center gap-2">
         {task.priority && <Pill {...PRIORITY_META[task.priority]} />}

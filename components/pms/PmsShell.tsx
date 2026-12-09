@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { BarChart3, Bell, CheckCircle2, Home, LayoutGrid, Menu, Plus, Search, Users, X, ArrowLeft } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import { createProject } from '@/lib/pms/data'
+import { createProject, createTask, nextPosition } from '@/lib/pms/data'
 import { PROJECT_COLORS } from '@/lib/pms/types'
 import type { Task } from '@/lib/pms/types'
 import { PmsProvider, usePms } from './PmsContext'
@@ -27,8 +27,8 @@ function Frame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   useEffect(() => { setOpen(false) }, [pathname])
   return (
-    <div className="flex min-h-screen bg-[#FAFAF9] text-slate-800" style={{ fontFamily: "'Inter', -apple-system, 'Segoe UI', sans-serif" }}>
-      <aside className={`fixed inset-y-0 left-0 z-40 w-64 transform border-r border-slate-200/70 bg-white transition-transform md:static md:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+    <div className="flex min-h-screen bg-[#EEF0F4] text-slate-800" style={{ fontFamily: "'Inter', -apple-system, 'Segoe UI', sans-serif" }}>
+      <aside className={`fixed inset-y-0 left-0 z-40 w-64 transform bg-[#16161D] transition-transform md:static md:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
         <Sidebar />
       </aside>
       {open && <div className="fixed inset-0 z-30 bg-slate-900/30 md:hidden" onClick={() => setOpen(false)} />}
@@ -48,7 +48,7 @@ function NavLink({ href, icon, label, badge }: { href: string; icon: React.React
     <Link
       href={href}
       className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-        active ? 'bg-red-50 text-red-700' : 'text-slate-600 hover:bg-slate-100'
+        active ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow-md shadow-red-900/30' : 'text-slate-300 hover:bg-white/10 hover:text-white'
       }`}
     >
       {icon}
@@ -70,8 +70,8 @@ function Sidebar() {
       <Link href="/pms" className="flex items-center gap-2.5 px-5 py-5">
         <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-red-600 to-orange-500 text-sm font-extrabold text-white shadow-sm shadow-red-500/30">F</span>
         <span className="leading-tight">
-          <span className="block text-[15px] font-extrabold tracking-tight text-slate-900">Finsmart</span>
-          <span className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-red-600">Projects</span>
+          <span className="block text-[16px] font-extrabold tracking-tight text-white">Finsmart</span>
+          <span className="block text-[10px] font-bold uppercase tracking-[0.18em] text-orange-400">Projects</span>
         </span>
       </Link>
 
@@ -85,7 +85,7 @@ function Sidebar() {
 
       <div className="mt-5 flex items-center justify-between px-5">
         <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Projects</p>
-        <button onClick={() => setCreating(true)} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600" title="New project"><Plus size={15} /></button>
+        <button onClick={() => setCreating(true)} className="rounded-md bg-white/10 p-1 text-white hover:bg-red-600" title="New project"><Plus size={15} /></button>
       </div>
       <div className="mt-1 flex-1 space-y-0.5 overflow-y-auto px-3 pb-3">
         {live.map(p => {
@@ -94,23 +94,23 @@ function Sidebar() {
             <Link
               key={p.id}
               href={`/pms/projects/${p.id}`}
-              className={`flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition-colors ${active ? 'bg-slate-100 font-semibold text-slate-900' : 'text-slate-600 hover:bg-slate-50'}`}
+              className={`flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition-colors ${active ? 'bg-white/15 font-semibold text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`}
             >
               <span className="h-2.5 w-2.5 shrink-0 rounded-[4px]" style={{ background: p.color }} />
               <span className="truncate">{p.name}</span>
             </Link>
           )
         })}
-        {live.length === 0 && <p className="px-3 py-2 text-xs text-slate-400">No projects yet.</p>}
+        {live.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">No projects yet.</p>}
       </div>
 
-      <div className="space-y-2 border-t border-slate-100 p-3">
-        <Link href="/" className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-50">
+      <div className="space-y-2 border-t border-white/10 p-3">
+        <Link href="/" className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10">
           <ArrowLeft size={14} /> Back to FinsmartHQ
         </Link>
         <div className="flex items-center gap-2.5 px-3 py-1">
           <Avatar m={{ id: me.id, name: me.name, email: '' }} size={26} />
-          <span className="truncate text-xs font-semibold text-slate-700">{me.name}</span>
+          <span className="truncate text-xs font-semibold text-white">{me.name}</span>
         </div>
       </div>
 
@@ -147,7 +147,7 @@ function NewProject({ onClose, onCreated }: { onClose: () => void; onCreated: (i
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-bold text-slate-900">New project</h2>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-700"><X size={18} /></button>
+          <button onClick={onClose} className="text-slate-500 hover:text-slate-700"><X size={18} /></button>
         </div>
         <label className="text-xs font-semibold text-slate-500">Project name</label>
         <input autoFocus value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Enter' && save()} placeholder="e.g. Website relaunch"
@@ -177,6 +177,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<Task[]>([])
   const [focus, setFocus] = useState(false)
+  const [adding, setAdding] = useState(false)
 
   useEffect(() => {
     const term = q.trim()
@@ -189,17 +190,17 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
   }, [q, db])
 
   return (
-    <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200/70 bg-white/80 px-4 py-2.5 backdrop-blur md:px-6">
+    <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 shadow-sm md:px-6">
       <button onClick={onMenu} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 md:hidden"><Menu size={18} /></button>
       <div className="relative w-full max-w-md">
-        <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
         <input
           value={q}
           onChange={e => setQ(e.target.value)}
           onFocus={() => setFocus(true)}
           onBlur={() => setTimeout(() => setFocus(false), 150)}
           placeholder="Search tasks"
-          className="w-full rounded-full border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none transition-all focus:border-red-300 focus:bg-white focus:ring-2 focus:ring-red-100"
+          className="w-full rounded-full border border-slate-300 bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none transition-all focus:border-red-300 focus:bg-white focus:ring-2 focus:ring-red-100"
         />
         {focus && hits.length > 0 && (
           <div className="absolute left-0 right-0 top-full mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
@@ -207,7 +208,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
               const p = projects.find(x => x.id === h.project_id)
               return (
                 <button key={h.id} onMouseDown={() => { openTask(h.id); setQ('') }} className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-slate-50">
-                  <LayoutGrid size={14} className="text-slate-300" />
+                  <LayoutGrid size={14} className="text-slate-400" />
                   <span className="flex-1 truncate">{h.title}</span>
                   {p && <span className="rounded px-1.5 text-[10px] font-semibold text-white" style={{ background: p.color }}>{p.name}</span>}
                 </button>
@@ -216,6 +217,78 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
           </div>
         )}
       </div>
+      <button onClick={() => setAdding(true)} className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-br from-red-600 to-orange-500 px-4 py-2 text-sm font-bold text-white shadow-md shadow-red-500/30 transition-transform hover:scale-[1.03]">
+        <Plus size={16} strokeWidth={3} /> Add task
+      </button>
+      {adding && <QuickAdd onClose={() => setAdding(false)} />}
     </header>
+  )
+}
+
+function QuickAdd({ onClose }: { onClose: () => void }) {
+  const { me, team, projects, bump } = usePms()
+  const pathname = usePathname()
+  const db = useMemo(() => createClient(), [])
+  const current = pathname.match(/\/pms\/projects\/([^/]+)/)?.[1] ?? ''
+  const [title, setTitle] = useState('')
+  const [projectId, setProjectId] = useState(current)
+  const [assignee, setAssignee] = useState(me.id)
+  const [due, setDue] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const save = async () => {
+    if (!title.trim()) return
+    setSaving(true)
+    let position = 1
+    if (projectId) {
+      const { data } = await db.from('pms_tasks').select('position').eq('project_id', projectId).is('parent_id', null)
+      position = nextPosition((data ?? []) as { position: number }[])
+    }
+    let section_id: string | null = null
+    if (projectId) {
+      const { data } = await db.from('pms_sections').select('id').eq('project_id', projectId).order('position').limit(1)
+      section_id = data?.[0]?.id ?? null
+    }
+    await createTask(db, { title: title.trim(), project_id: projectId || null, section_id, assignee_id: assignee || null, due_date: due || null, position }, me.id)
+    if (assignee && assignee !== me.id) {
+      await db.from('pms_notifications').insert({ user_id: assignee, actor_id: me.id, type: 'assigned', message: `${me.name} assigned you "${title.trim()}"` })
+    }
+    setSaving(false)
+    bump()
+    onClose()
+  }
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-start justify-center bg-slate-900/40 p-4 pt-24" onClick={onClose}>
+      <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-bold text-slate-900">New task</h2>
+          <button onClick={onClose} className="text-slate-500 hover:text-slate-800"><X size={18} /></button>
+        </div>
+        <input autoFocus value={title} onChange={e => setTitle(e.target.value)} onKeyDown={e => e.key === 'Enter' && save()} placeholder="What needs to be done?"
+          className="mb-4 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-[15px] outline-none focus:border-red-400 focus:ring-2 focus:ring-red-100" />
+        <div className="grid grid-cols-3 gap-3">
+          <label className="text-xs font-semibold text-slate-600">Project
+            <select value={projectId} onChange={e => setProjectId(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm font-normal">
+              <option value="">No project</option>
+              {projects.filter(p => !p.is_archived).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-slate-600">Assignee
+            <select value={assignee} onChange={e => setAssignee(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm font-normal">
+              <option value="">Unassigned</option>
+              {team.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-slate-600">Due date
+            <input type="date" value={due} onChange={e => setDue(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm font-normal" />
+          </label>
+        </div>
+        <div className="mt-5 flex justify-end gap-2">
+          <button onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+          <button onClick={save} disabled={!title.trim() || saving} className="rounded-lg bg-gradient-to-br from-red-600 to-orange-500 px-5 py-2 text-sm font-bold text-white shadow-md disabled:opacity-50">{saving ? 'Adding…' : 'Add task'}</button>
+        </div>
+      </div>
+    </div>
   )
 }

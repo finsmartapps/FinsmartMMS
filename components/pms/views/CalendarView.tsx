@@ -28,7 +28,7 @@ export function CalendarView({ tasks, color, projects }: { project?: Project; ta
         <button onClick={() => setMonth(new Date())} className="ml-2 rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50">Today</button>
       </div>
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-center text-[11px] font-bold uppercase tracking-wide text-slate-400">
+        <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-center text-[11px] font-bold uppercase tracking-wide text-slate-500">
           {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <div key={d} className="py-2">{d}</div>)}
         </div>
         <div className="grid grid-cols-7">
@@ -36,7 +36,7 @@ export function CalendarView({ tasks, color, projects }: { project?: Project; ta
             const items = byDay.get(toIso(d)) ?? []
             return (
               <div key={d.toISOString()} className={`min-h-[104px] border-b border-r border-slate-100 p-1.5 ${isSameMonth(d, month) ? '' : 'bg-slate-50/60'}`}>
-                <span className={`mb-1 inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${isToday(d) ? 'bg-red-600 text-white' : isSameMonth(d, month) ? 'text-slate-700' : 'text-slate-300'}`}>
+                <span className={`mb-1 inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${isToday(d) ? 'bg-red-600 text-white' : isSameMonth(d, month) ? 'text-slate-700' : 'text-slate-400'}`}>
                   {format(d, 'd')}
                 </span>
                 <div className="space-y-1">
@@ -46,7 +46,7 @@ export function CalendarView({ tasks, color, projects }: { project?: Project; ta
                       {t.assignee_id && <span className="ml-auto shrink-0"><Avatar m={member(t.assignee_id)} size={14} /></span>}
                     </button>
                   ))}
-                  {items.length > 3 && <p className="px-1 text-[10px] font-semibold text-slate-400">+{items.length - 3} more</p>}
+                  {items.length > 3 && <p className="px-1 text-[10px] font-semibold text-slate-500">+{items.length - 3} more</p>}
                 </div>
               </div>
             )

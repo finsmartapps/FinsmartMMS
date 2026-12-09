@@ -28,7 +28,7 @@ export default function PmsHome() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 md:px-8">
-      <p className="text-sm font-medium text-slate-400">{format(new Date(), 'EEEE, MMMM d')}</p>
+      <p className="text-sm font-medium text-slate-500">{format(new Date(), 'EEEE, MMMM d')}</p>
       <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-slate-900">{hello}, {me.name.split(' ')[0]}</h1>
       <div className="mt-4 flex flex-wrap gap-2">
         <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 ring-1 ring-slate-200">{mine.length} open task{mine.length === 1 ? '' : 's'}</span>
@@ -37,7 +37,7 @@ export default function PmsHome() {
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-5">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-3">
+        <section className="rounded-2xl border border-slate-300 bg-white p-5 shadow-sm lg:col-span-3">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-900">My tasks</h2>
             <Link href="/pms/my-tasks" className="text-xs font-semibold text-red-600 hover:underline">See all</Link>
@@ -73,7 +73,7 @@ export default function PmsHome() {
                     <Pill label={st.label} color={st.color} bg={st.bg} />
                   </div>
                   <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: p.color }} /></div>
-                  <p className="mt-1.5 text-[11px] text-slate-400">{done}/{ts.length} tasks done</p>
+                  <p className="mt-1.5 text-[11px] text-slate-500">{done}/{ts.length} tasks done</p>
                 </Link>
               )
             })}

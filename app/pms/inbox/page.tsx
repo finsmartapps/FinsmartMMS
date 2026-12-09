@@ -47,7 +47,7 @@ export default function InboxPage() {
               <Avatar m={member(n.actor_id)} size={30} />
               <div className="min-w-0 flex-1">
                 <p className={`text-sm ${n.is_read ? 'text-slate-600' : 'font-semibold text-slate-900'}`}>{n.message}</p>
-                <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400"><Icon size={11} />{formatDistanceToNow(parseISO(n.created_at), { addSuffix: true })}</p>
+                <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500"><Icon size={11} />{formatDistanceToNow(parseISO(n.created_at), { addSuffix: true })}</p>
               </div>
               {!n.is_read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-red-600" />}
             </button>

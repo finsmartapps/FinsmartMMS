@@ -56,7 +56,7 @@ export default function DashboardPage() {
           <div className="space-y-2.5">
             {people.map(({ m, open: o, overdue: od }) => (
               <div key={m.id}>
-                <div className="flex justify-between text-xs"><span className="font-medium text-slate-700">{m.name}</span><span className="text-slate-400">{o} open{od ? <b className="ml-1 text-red-600">· {od} overdue</b> : ''}</span></div>
+                <div className="flex justify-between text-xs"><span className="font-medium text-slate-700">{m.name}</span><span className="text-slate-500">{o} open{od ? <b className="ml-1 text-red-600">· {od} overdue</b> : ''}</span></div>
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-gradient-to-r from-red-600 to-orange-500" style={{ width: `${Math.min(100, o * 6)}%` }} /></div>
               </div>
             ))}
@@ -66,7 +66,7 @@ export default function DashboardPage() {
 
       <div className="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white">
         <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-left text-[11px] font-bold uppercase tracking-wide text-slate-400">
+          <thead className="bg-slate-50 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500">
             <tr><th className="px-4 py-2.5">Project</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5">Progress</th><th className="px-4 py-2.5 text-right">Tasks</th><th className="px-4 py-2.5 text-right">Overdue</th><th className="px-4 py-2.5">Due</th></tr>
           </thead>
           <tbody>
@@ -76,11 +76,11 @@ export default function DashboardPage() {
                 <td className="px-4 py-3"><Pill label={STATUS_META[p.status].label} color={STATUS_META[p.status].color} bg={STATUS_META[p.status].bg} /></td>
                 <td className="px-4 py-3"><div className="flex items-center gap-2"><div className="h-1.5 w-28 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: p.color }} /></div><span className="text-xs text-slate-500">{pct}%</span></div></td>
                 <td className="px-4 py-3 text-right text-slate-600">{done}/{total}</td>
-                <td className={`px-4 py-3 text-right font-semibold ${od ? 'text-red-600' : 'text-slate-300'}`}>{od}</td>
+                <td className={`px-4 py-3 text-right font-semibold ${od ? 'text-red-600' : 'text-slate-400'}`}>{od}</td>
                 <td className="px-4 py-3 text-xs text-slate-500">{p.due_date ?? '–'}</td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-sm text-slate-400">No projects yet.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-sm text-slate-500">No projects yet.</td></tr>}
           </tbody>
         </table>
       </div>

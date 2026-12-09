@@ -128,12 +128,12 @@ export function TaskPanel() {
             </button>
           ) : <span />}
           <div className="flex items-center gap-1">
-            <button onClick={remove} className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600" title="Delete task"><Trash2 size={16} /></button>
-            <button onClick={closeTask} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100" title="Close"><X size={16} /></button>
+            <button onClick={remove} className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600" title="Delete task"><Trash2 size={16} /></button>
+            <button onClick={closeTask} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" title="Close"><X size={16} /></button>
           </div>
         </div>
 
-        {loading && !task && <p className="p-6 text-sm text-slate-400">Loading…</p>}
+        {loading && !task && <p className="p-6 text-sm text-slate-500">Loading…</p>}
         {!loading && !task && <p className="p-6 text-sm text-slate-500">This task no longer exists.</p>}
 
         {task && (
@@ -143,7 +143,7 @@ export function TaskPanel() {
               onChange={e => setTitle(e.target.value)}
               onBlur={() => title.trim() && title !== task.title && patch({ title: title.trim() })}
               rows={1}
-              className="w-full resize-none border-0 bg-transparent text-2xl font-bold text-slate-900 outline-none placeholder:text-slate-300"
+              className="w-full resize-none border-0 bg-transparent text-2xl font-bold text-slate-900 outline-none placeholder:text-slate-400"
               placeholder="Task name"
             />
 
@@ -160,7 +160,7 @@ export function TaskPanel() {
               <Row icon={<Calendar size={15} />} label="Dates">
                 <div className="flex items-center gap-2">
                   <input type="date" value={task.start_date ?? ''} onChange={e => patch({ start_date: e.target.value || null })} className="rounded-md border border-slate-200 px-2 py-1 text-slate-700" title="Start date" />
-                  <span className="text-slate-300">→</span>
+                  <span className="text-slate-400">→</span>
                   <input type="date" value={task.due_date ?? ''} onChange={e => patch({ due_date: e.target.value || null })} className="rounded-md border border-slate-200 px-2 py-1 text-slate-700" title="Due date" />
                 </div>
               </Row>
@@ -209,20 +209,20 @@ export function TaskPanel() {
             </div>
 
             <div className="mt-6">
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">Description</p>
+              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Description</p>
               <textarea
                 value={desc}
                 onChange={e => setDesc(e.target.value)}
                 onBlur={() => desc !== (task.description ?? '') && patch({ description: desc || null })}
                 rows={4}
                 placeholder="What is this task about?"
-                className="w-full resize-y rounded-lg border border-slate-200 p-3 text-sm text-slate-700 outline-none placeholder:text-slate-300 focus:border-red-300 focus:ring-2 focus:ring-red-100"
+                className="w-full resize-y rounded-lg border border-slate-200 p-3 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:border-red-300 focus:ring-2 focus:ring-red-100"
               />
             </div>
 
             {!task.parent_id && (
               <div className="mt-6">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
                   Subtasks {subs.length > 0 && `· ${subs.filter(s => s.completed).length}/${subs.length}`}
                 </p>
                 <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
@@ -232,22 +232,22 @@ export function TaskPanel() {
                       <input
                         defaultValue={s.title}
                         onBlur={e => e.target.value.trim() && e.target.value !== s.title && updateTask(db, s.id, { title: e.target.value.trim() })}
-                        className={`flex-1 bg-transparent text-sm outline-none ${s.completed ? 'text-slate-400 line-through' : 'text-slate-800'}`}
+                        className={`flex-1 bg-transparent text-sm outline-none ${s.completed ? 'text-slate-500 line-through' : 'text-slate-800'}`}
                       />
                       <button
                         onClick={async () => { await db.from('pms_tasks').delete().eq('id', s.id); setSubs(subs.filter(x => x.id !== s.id)); bump() }}
-                        className="text-slate-300 hover:text-red-500"
+                        className="text-slate-400 hover:text-red-500"
                       ><X size={14} /></button>
                     </div>
                   ))}
                   <div className="flex items-center gap-2.5 px-3 py-2">
-                    <Plus size={16} className="text-slate-300" />
+                    <Plus size={16} className="text-slate-400" />
                     <input
                       value={newSub}
                       onChange={e => setNewSub(e.target.value)}
                       onKeyDown={e => e.key === 'Enter' && addSub()}
                       placeholder="Add a subtask"
-                      className="flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400"
+                      className="flex-1 bg-transparent text-sm outline-none placeholder:text-slate-500"
                     />
                   </div>
                 </div>
@@ -255,7 +255,7 @@ export function TaskPanel() {
             )}
 
             <div className="mt-6">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Comments</p>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Comments</p>
               <div className="space-y-4">
                 {comments.map(c => (
                   <div key={c.id} className="flex gap-2.5">
@@ -263,16 +263,16 @@ export function TaskPanel() {
                     <div className="min-w-0 flex-1">
                       <p className="text-xs">
                         <span className="font-semibold text-slate-800">{member(c.author_id)?.name ?? 'Former user'}</span>
-                        <span className="ml-2 text-slate-400">{formatDistanceToNow(parseISO(c.created_at), { addSuffix: true })}</span>
+                        <span className="ml-2 text-slate-500">{formatDistanceToNow(parseISO(c.created_at), { addSuffix: true })}</span>
                       </p>
                       <p className="mt-0.5 whitespace-pre-wrap text-sm text-slate-700">{renderMentions(c.body, team.map(m => m.name))}</p>
                     </div>
                   </div>
                 ))}
-                {comments.length === 0 && <p className="text-xs text-slate-400">No comments yet. Use @Name to notify someone.</p>}
+                {comments.length === 0 && <p className="text-xs text-slate-500">No comments yet. Use @Name to notify someone.</p>}
               </div>
             </div>
-            <p className="mt-6 text-[11px] text-slate-400">
+            <p className="mt-6 text-[11px] text-slate-500">
               Created {format(parseISO(task.created_at), 'MMM d, yyyy')}{member(task.creator_id) ? ` by ${member(task.creator_id)!.name}` : ''}
             </p>
           </div>
@@ -304,7 +304,7 @@ export function TaskPanel() {
 function Row({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="flex w-28 shrink-0 items-center gap-2 text-slate-400">{icon}<span className="text-xs">{label}</span></span>
+      <span className="flex w-28 shrink-0 items-center gap-2 text-slate-500">{icon}<span className="text-xs">{label}</span></span>
       {children}
     </div>
   )

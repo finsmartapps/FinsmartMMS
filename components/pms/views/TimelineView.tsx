@@ -34,7 +34,7 @@ export function TimelineView({ tasks, color, projects }: { tasks: Task[]; color?
         <button onClick={() => setOffset(offset - 4)} className="rounded-lg border border-slate-200 p-1.5 hover:bg-slate-50"><ChevronLeft size={16} /></button>
         <button onClick={() => setOffset(offset + 4)} className="rounded-lg border border-slate-200 p-1.5 hover:bg-slate-50"><ChevronRight size={16} /></button>
         <button onClick={() => setOffset(0)} className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50">Today</button>
-        {unscheduled > 0 && <span className="ml-2 text-xs text-slate-400">{unscheduled} task{unscheduled > 1 ? 's' : ''} without dates are not shown</span>}
+        {unscheduled > 0 && <span className="ml-2 text-xs text-slate-500">{unscheduled} task{unscheduled > 1 ? 's' : ''} without dates are not shown</span>}
       </div>
 
       <div className="flex overflow-hidden rounded-xl border border-slate-200 bg-white">
@@ -43,10 +43,10 @@ export function TimelineView({ tasks, color, projects }: { tasks: Task[]; color?
           {scheduled.map(t => (
             <button key={t.id} onClick={() => openTask(t.id)} className="flex h-10 w-full items-center gap-2 border-b border-slate-100 px-3 text-left hover:bg-slate-50">
               <Avatar m={member(t.assignee_id)} size={20} />
-              <span className={`truncate text-xs font-medium ${t.completed ? 'text-slate-400 line-through' : 'text-slate-700'}`}>{t.title}</span>
+              <span className={`truncate text-xs font-medium ${t.completed ? 'text-slate-500 line-through' : 'text-slate-700'}`}>{t.title}</span>
             </button>
           ))}
-          {scheduled.length === 0 && <p className="p-4 text-xs text-slate-400">Give tasks a start or due date to see them here.</p>}
+          {scheduled.length === 0 && <p className="p-4 text-xs text-slate-500">Give tasks a start or due date to see them here.</p>}
         </div>
 
         <div className="min-w-0 flex-1 overflow-x-auto">
@@ -56,7 +56,7 @@ export function TimelineView({ tasks, color, projects }: { tasks: Task[]; color?
             </div>
             <div className="flex h-[30px] border-b border-slate-200 bg-slate-50">
               {days.map(d => (
-                <div key={d.toISOString()} style={{ width: DAY }} className={`flex flex-col items-center justify-center text-[10px] leading-none ${isWeekend(d) ? 'text-slate-300' : 'text-slate-500'}`}>
+                <div key={d.toISOString()} style={{ width: DAY }} className={`flex flex-col items-center justify-center text-[10px] leading-none ${isWeekend(d) ? 'text-slate-400' : 'text-slate-500'}`}>
                   <span>{format(d, 'd')}</span><span className="mt-0.5 text-[8px] uppercase">{format(d, 'EEEEE')}</span>
                 </div>
               ))}

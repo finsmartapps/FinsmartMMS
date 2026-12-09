@@ -48,7 +48,7 @@ export default function WorkloadPage() {
 
       <div className="mt-5 overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <table className="w-full min-w-[640px] text-sm">
-          <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-400">
+          <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500">
             <tr>
               <th className="px-4 py-2.5 text-left">Person</th>
               {weeks.map(w => <th key={w.s.toISOString()} className="px-2 py-2.5 text-center">{format(w.s, 'MMM d')}</th>)}
@@ -74,14 +74,14 @@ export default function WorkloadPage() {
           </tbody>
         </table>
       </div>
-      {unassigned > 0 && <p className="mt-2 text-xs text-slate-400">{unassigned} dated task{unassigned > 1 ? 's are' : ' is'} unassigned.</p>}
+      {unassigned > 0 && <p className="mt-2 text-xs text-slate-500">{unassigned} dated task{unassigned > 1 ? 's are' : ' is'} unassigned.</p>}
 
       {pick && (
         <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
           <p className="mb-2 text-sm font-bold text-slate-800">Week of {format(weeks[pick.week].s, 'MMM d')}</p>
           {cell(pick.who === 'none' ? null : pick.who, pick.week).map(t => (
             <button key={t.id} onClick={() => openTask(t.id)} className="flex w-full items-center justify-between border-b border-slate-100 py-2 text-left text-sm last:border-0 hover:bg-slate-50">
-              <span className="truncate text-slate-800">{t.title}</span><span className="text-xs text-slate-400">{t.due_date}</span>
+              <span className="truncate text-slate-800">{t.title}</span><span className="text-xs text-slate-500">{t.due_date}</span>
             </button>
           ))}
         </div>
