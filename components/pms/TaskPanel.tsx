@@ -1,13 +1,14 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Calendar, Flag, FolderKanban, Plus, Send, Trash2, UserRound, X } from 'lucide-react'
-import { format, formatDistanceToNow, parseISO } from 'date-fns'
+import { Calendar, Check, Flag, FolderKanban, LayoutList, Plus, Send, Trash2, UserRound, X } from 'lucide-react'
+import { addDays, format, formatDistanceToNow, nextMonday, parseISO } from 'date-fns'
 import { createClient } from '@/lib/supabase/client'
 import {
   createTask, fetchComments, fetchSubtasks, fetchTask, mentionedIds, nextPosition, notify, updateTask,
 } from '@/lib/pms/data'
 import { PRIORITY_META } from '@/lib/pms/types'
+import { toIso } from '@/lib/pms/ui'
 import type { Comment, Priority, Section, Task } from '@/lib/pms/types'
 import { usePms } from './PmsContext'
 import { Avatar, CheckCircle } from './Bits'
@@ -110,62 +111,70 @@ export function TaskPanel() {
   }
 
   const project = projects.find(p => p.id === task?.project_id)
+  const section = sections.find(x => x.id === task?.section_id)
+  const doneSubs = subs.filter(x => x.completed).length
+  const chip = 'rounded-full border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+  const field = 'h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 outline-none transition-shadow focus:border-red-400 focus:ring-4 focus:ring-red-100'
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-slate-900/20 backdrop-blur-[1px]" onClick={closeTask} />
-      <div ref={boxRef} className="relative flex h-full w-full max-w-[560px] flex-col bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+      <div className="absolute inset-0 bg-slate-900/40" onClick={closeTask} />
+      <div ref={boxRef} className="relative flex h-full w-full max-w-[640px] flex-col bg-white shadow-2xl">
+        <div className="flex items-center gap-3 border-b border-slate-200 bg-white px-5 py-3">
           {task ? (
             <button
               onClick={() => patch({ completed: !task.completed })}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                task.completed ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+              className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-bold transition-all ${
+                task.completed
+                  ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/25 hover:bg-emerald-700'
+                  : 'border-2 border-emerald-600 text-emerald-700 hover:bg-emerald-50'
               }`}
             >
-              <CheckCircle done={task.completed} onToggle={() => {}} size={14} />
+              <Check size={16} strokeWidth={3} />
               {task.completed ? 'Completed' : 'Mark complete'}
             </button>
           ) : <span />}
-          <div className="flex items-center gap-1">
-            <button onClick={remove} className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600" title="Delete task"><Trash2 size={16} /></button>
-            <button onClick={closeTask} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" title="Close"><X size={16} /></button>
+          <div className="ml-1 hidden min-w-0 items-center gap-1.5 text-xs font-semibold text-slate-500 sm:flex">
+            {project && (<><span className="h-2.5 w-2.5 shrink-0 rounded-[4px]" style={{ background: project.color }} /><span className="truncate">{project.name}</span></>)}
+            {section && <><span className="text-slate-400">›</span><span className="truncate">{section.name}</span></>}
+          </div>
+          <div className="ml-auto flex items-center gap-1">
+            <button onClick={remove} className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-red-50 hover:text-red-600" aria-label="Delete task"><Trash2 size={18} /></button>
+            <button onClick={closeTask} className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900" aria-label="Close"><X size={20} /></button>
           </div>
         </div>
 
         {loading && !task && <p className="p-6 text-sm text-slate-500">Loading…</p>}
-        {!loading && !task && <p className="p-6 text-sm text-slate-500">This task no longer exists.</p>}
+        {!loading && !task && <p className="p-6 text-sm text-slate-600">This task no longer exists.</p>}
 
         {task && (
-          <div className="flex-1 overflow-y-auto px-6 py-5">
-            <textarea
-              value={title}
-              onChange={e => setTitle(e.target.value)}
-              onBlur={() => title.trim() && title !== task.title && patch({ title: title.trim() })}
-              rows={1}
-              className="w-full resize-none border-0 bg-transparent text-2xl font-bold text-slate-900 outline-none placeholder:text-slate-400"
-              placeholder="Task name"
-            />
+          <div className="flex-1 overflow-y-auto bg-slate-50/60">
+            <div className="border-b border-slate-200 bg-white px-6 pb-5 pt-5">
+              <textarea
+                value={title}
+                onChange={e => setTitle(e.target.value)}
+                onBlur={() => title.trim() && title !== task.title && patch({ title: title.trim() })}
+                rows={2}
+                className={`w-full resize-none rounded-lg border-0 bg-transparent text-[26px] font-extrabold leading-tight tracking-tight outline-none placeholder:text-slate-400 focus:bg-slate-50 ${task.completed ? 'text-slate-500 line-through' : 'text-slate-900'}`}
+                placeholder="Task name"
+              />
+            </div>
 
-            <div className="mt-5 space-y-3 text-sm">
-              <Row icon={<UserRound size={15} />} label="Assignee">
-                <div className="flex items-center gap-2">
-                  <Avatar m={member(task.assignee_id)} size={22} />
-                  <select value={task.assignee_id ?? ''} onChange={e => setAssignee(e.target.value)} className="rounded-md border border-transparent bg-transparent py-1 pr-2 text-slate-800 hover:border-slate-200 focus:border-slate-300 focus:outline-none">
-                    <option value="">Unassigned</option>
-                    {team.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-                  </select>
-                </div>
-              </Row>
-              <Row icon={<Calendar size={15} />} label="Dates">
-                <div className="flex items-center gap-2">
-                  <input type="date" value={task.start_date ?? ''} onChange={e => patch({ start_date: e.target.value || null })} className="rounded-md border border-slate-200 px-2 py-1 text-slate-700" title="Start date" />
-                  <span className="text-slate-400">→</span>
-                  <input type="date" value={task.due_date ?? ''} onChange={e => patch({ due_date: e.target.value || null })} className="rounded-md border border-slate-200 px-2 py-1 text-slate-700" title="Due date" />
-                </div>
-              </Row>
-              <Row icon={<FolderKanban size={15} />} label="Project">
-                <div className="flex items-center gap-2">
+            <div className="space-y-5 px-6 py-5">
+              <section className="grid grid-cols-2 gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <label className="col-span-2 block sm:col-span-1">
+                  <span className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600"><UserRound size={13} />Assignee</span>
+                  <div className="relative">
+                    <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"><Avatar m={member(task.assignee_id)} size={24} /></span>
+                    <select value={task.assignee_id ?? ''} onChange={e => setAssignee(e.target.value)} className={`${field} appearance-none pl-11`}>
+                      <option value="">Unassigned</option>
+                      {team.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                    </select>
+                  </div>
+                </label>
+
+                <label className="col-span-2 block sm:col-span-1">
+                  <span className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600"><FolderKanban size={13} />Project</span>
                   <select
                     value={task.project_id ?? ''}
                     onChange={async e => {
@@ -180,136 +189,160 @@ export function TaskPanel() {
                         await patch({ project_id: null, section_id: null })
                       }
                     }}
-                    className="rounded-md border border-transparent bg-transparent py-1 pr-2 text-slate-800 hover:border-slate-200 focus:outline-none"
+                    className={field}
                   >
                     <option value="">No project</option>
                     {projects.filter(p => !p.is_archived || p.id === task.project_id).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
-                  {project && sections.length > 0 && (
-                    <select value={task.section_id ?? ''} onChange={e => patch({ section_id: e.target.value || null })} className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600">
-                      <option value="">No section</option>
-                      {sections.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                    </select>
-                  )}
-                </div>
-              </Row>
-              <Row icon={<Flag size={15} />} label="Priority">
-                <div className="flex gap-1.5">
-                  {(['low', 'medium', 'high'] as Priority[]).map(p => {
-                    const on = task.priority === p
-                    return (
-                      <button
-                        key={p}
-                        onClick={() => patch({ priority: on ? null : p })}
-                        className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-all"
-                        style={on ? { color: PRIORITY_META[p].color, background: PRIORITY_META[p].bg } : { color: '#94A3B8', background: '#F1F5F9' }}
-                      >
-                        {PRIORITY_META[p].label}
-                      </button>
-                    )
-                  })}
-                </div>
-              </Row>
-            </div>
+                </label>
 
-            <div className="mt-6">
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Description</p>
-              <textarea
-                value={desc}
-                onChange={e => setDesc(e.target.value)}
-                onBlur={() => desc !== (task.description ?? '') && patch({ description: desc || null })}
-                rows={4}
-                placeholder="What is this task about?"
-                className="w-full resize-y rounded-lg border border-slate-200 p-3 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:border-red-300 focus:ring-2 focus:ring-red-100"
-              />
-            </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600" htmlFor="pms-due"><Calendar size={13} />Due date</label>
+                  <input id="pms-due" type="date" value={task.due_date ?? ''} onChange={e => patch({ due_date: e.target.value || null })} className={field} />
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <button className={chip} onClick={() => patch({ due_date: toIso(new Date()) })}>Today</button>
+                    <button className={chip} onClick={() => patch({ due_date: toIso(addDays(new Date(), 1)) })}>Tomorrow</button>
+                    <button className={chip} onClick={() => patch({ due_date: toIso(nextMonday(new Date())) })}>Next week</button>
+                    {task.due_date && <button className="px-1.5 text-xs font-semibold text-slate-500 hover:text-red-600" onClick={() => patch({ due_date: null })}>Clear</button>}
+                  </div>
+                </div>
 
-            {!task.parent_id && (
-              <div className="mt-6">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Subtasks {subs.length > 0 && `· ${subs.filter(s => s.completed).length}/${subs.length}`}
-                </p>
-                <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-                  {subs.map(s => (
-                    <div key={s.id} className="flex items-center gap-2.5 px-3 py-2">
-                      <CheckCircle done={s.completed} onToggle={() => toggleSub(s)} size={16} />
-                      <input
-                        defaultValue={s.title}
-                        onBlur={e => e.target.value.trim() && e.target.value !== s.title && updateTask(db, s.id, { title: e.target.value.trim() })}
-                        className={`flex-1 bg-transparent text-sm outline-none ${s.completed ? 'text-slate-500 line-through' : 'text-slate-800'}`}
-                      />
-                      <button
-                        onClick={async () => { await db.from('pms_tasks').delete().eq('id', s.id); setSubs(subs.filter(x => x.id !== s.id)); bump() }}
-                        className="text-slate-400 hover:text-red-500"
-                      ><X size={14} /></button>
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600" htmlFor="pms-start"><Calendar size={13} />Start date</label>
+                  <input id="pms-start" type="date" value={task.start_date ?? ''} onChange={e => patch({ start_date: e.target.value || null })} className={field} />
+                  {task.start_date && <button className="mt-2 px-1.5 text-xs font-semibold text-slate-500 hover:text-red-600" onClick={() => patch({ start_date: null })}>Clear</button>}
+                </div>
+
+                {project && sections.length > 0 && (
+                  <div className="col-span-2">
+                    <span className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600"><LayoutList size={13} />Section</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {sections.map(x => (
+                        <button key={x.id} onClick={() => patch({ section_id: x.id })}
+                          className={`rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors ${task.section_id === x.id ? 'border-transparent text-white shadow-sm' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`}
+                          style={task.section_id === x.id ? { background: project.color } : undefined}>
+                          {x.name}
+                        </button>
+                      ))}
                     </div>
-                  ))}
-                  <div className="flex items-center gap-2.5 px-3 py-2">
-                    <Plus size={16} className="text-slate-400" />
+                  </div>
+                )}
+
+                <div className="col-span-2">
+                  <span className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600"><Flag size={13} />Priority</span>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(['low', 'medium', 'high'] as Priority[]).map(pr => {
+                      const on = task.priority === pr
+                      const m = PRIORITY_META[pr]
+                      return (
+                        <button key={pr} onClick={() => patch({ priority: on ? null : pr })}
+                          className="flex h-11 items-center justify-center gap-1.5 rounded-xl border-2 text-sm font-bold transition-all"
+                          style={on ? { color: m.color, background: m.bg, borderColor: m.color } : { color: '#475569', background: '#fff', borderColor: '#CBD5E1' }}>
+                          <Flag size={14} fill={on ? m.color : 'none'} />{m.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              </section>
+
+              <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-600">Description</h3>
+                <textarea
+                  value={desc}
+                  onChange={e => setDesc(e.target.value)}
+                  onBlur={() => desc !== (task.description ?? '') && patch({ description: desc || null })}
+                  rows={4}
+                  placeholder="Add details, links or acceptance criteria…"
+                  className="w-full resize-y rounded-xl border border-slate-300 p-3 text-sm leading-relaxed text-slate-800 outline-none placeholder:text-slate-500 focus:border-red-400 focus:ring-4 focus:ring-red-100"
+                />
+              </section>
+
+              {!task.parent_id && (
+                <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-slate-600">Subtasks</h3>
+                    {subs.length > 0 && <span className="text-xs font-bold text-slate-600">{doneSubs}/{subs.length}</span>}
+                  </div>
+                  {subs.length > 0 && (
+                    <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-slate-200">
+                      <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${(doneSubs / subs.length) * 100}%` }} />
+                    </div>
+                  )}
+                  <div className="divide-y divide-slate-100">
+                    {subs.map(sb => (
+                      <div key={sb.id} className="group flex items-center gap-3 py-2">
+                        <CheckCircle done={sb.completed} onToggle={() => toggleSub(sb)} size={20} />
+                        <input
+                          defaultValue={sb.title}
+                          onBlur={e => e.target.value.trim() && e.target.value !== sb.title && updateTask(db, sb.id, { title: e.target.value.trim() })}
+                          className={`flex-1 rounded bg-transparent px-1 py-1 text-sm font-medium outline-none focus:bg-slate-50 ${sb.completed ? 'text-slate-500 line-through' : 'text-slate-800'}`}
+                        />
+                        <button
+                          onClick={async () => { await db.from('pms_tasks').delete().eq('id', sb.id); setSubs(subs.filter(x => x.id !== sb.id)); bump() }}
+                          className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Remove subtask"
+                        ><X size={15} /></button>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
                     <input
                       value={newSub}
                       onChange={e => setNewSub(e.target.value)}
                       onKeyDown={e => e.key === 'Enter' && addSub()}
-                      placeholder="Add a subtask"
-                      className="flex-1 bg-transparent text-sm outline-none placeholder:text-slate-500"
+                      placeholder="Add a subtask and press Enter"
+                      className="h-10 flex-1 rounded-xl border border-dashed border-slate-300 px-3 text-sm outline-none placeholder:text-slate-500 focus:border-red-400 focus:ring-4 focus:ring-red-100"
                     />
+                    <button onClick={addSub} disabled={!newSub.trim()} className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white disabled:opacity-30" aria-label="Add subtask"><Plus size={18} /></button>
                   </div>
-                </div>
-              </div>
-            )}
+                </section>
+              )}
 
-            <div className="mt-6">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Comments</p>
-              <div className="space-y-4">
-                {comments.map(c => (
-                  <div key={c.id} className="flex gap-2.5">
-                    <Avatar m={member(c.author_id)} size={28} />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs">
-                        <span className="font-semibold text-slate-800">{member(c.author_id)?.name ?? 'Former user'}</span>
-                        <span className="ml-2 text-slate-500">{formatDistanceToNow(parseISO(c.created_at), { addSuffix: true })}</span>
-                      </p>
-                      <p className="mt-0.5 whitespace-pre-wrap text-sm text-slate-700">{renderMentions(c.body, team.map(m => m.name))}</p>
+              <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <h3 className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-600">Comments {comments.length > 0 && `· ${comments.length}`}</h3>
+                <div className="space-y-4">
+                  {comments.map(c => (
+                    <div key={c.id} className="flex gap-3">
+                      <Avatar m={member(c.author_id)} size={32} />
+                      <div className="min-w-0 flex-1 rounded-xl rounded-tl-sm bg-slate-100 px-3.5 py-2.5">
+                        <p className="text-xs">
+                          <span className="font-bold text-slate-900">{member(c.author_id)?.name ?? 'Former user'}</span>
+                          <span className="ml-2 text-slate-500">{formatDistanceToNow(parseISO(c.created_at), { addSuffix: true })}</span>
+                        </p>
+                        <p className="mt-1 whitespace-pre-wrap text-sm text-slate-800">{renderMentions(c.body, team.map(m => m.name))}</p>
+                      </div>
                     </div>
-                  </div>
-                ))}
-                {comments.length === 0 && <p className="text-xs text-slate-500">No comments yet. Use @Name to notify someone.</p>}
-              </div>
+                  ))}
+                  {comments.length === 0 && <p className="text-sm text-slate-500">No comments yet. Type @ and a name to notify someone.</p>}
+                </div>
+              </section>
+
+              <p className="pb-2 text-center text-xs text-slate-500">
+                Created {format(parseISO(task.created_at), 'MMM d, yyyy')}{member(task.creator_id) ? ` by ${member(task.creator_id)!.name}` : ''}
+              </p>
             </div>
-            <p className="mt-6 text-[11px] text-slate-500">
-              Created {format(parseISO(task.created_at), 'MMM d, yyyy')}{member(task.creator_id) ? ` by ${member(task.creator_id)!.name}` : ''}
-            </p>
           </div>
         )}
 
         {task && (
-          <div className="border-t border-slate-100 bg-white p-4">
-            <div className="flex items-end gap-2.5">
-              <Avatar m={{ id: me.id, name: me.name, email: '' }} size={28} />
+          <div className="border-t border-slate-200 bg-white p-4">
+            <div className="flex items-end gap-3">
+              <Avatar m={{ id: me.id, name: me.name, email: '' }} size={32} />
               <textarea
                 value={newComment}
                 onChange={e => setNewComment(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addComment() } }}
                 rows={1}
-                placeholder="Write a comment… (@Name to mention)"
-                className="max-h-28 flex-1 resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100"
+                placeholder="Write a comment…  (@Name to mention)"
+                className="max-h-28 min-h-11 flex-1 resize-none rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none placeholder:text-slate-500 focus:border-red-400 focus:ring-4 focus:ring-red-100"
               />
-              <button onClick={addComment} disabled={!newComment.trim()} className="rounded-lg bg-gradient-to-br from-red-600 to-orange-500 p-2.5 text-white shadow-sm disabled:opacity-40">
-                <Send size={15} />
+              <button onClick={addComment} disabled={!newComment.trim()} className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-red-600 to-orange-500 text-white shadow-md shadow-red-500/30 transition-opacity disabled:opacity-40" aria-label="Send comment">
+                <Send size={18} />
               </button>
             </div>
           </div>
         )}
       </div>
-    </div>
-  )
-}
-
-function Row({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-3">
-      <span className="flex w-28 shrink-0 items-center gap-2 text-slate-500">{icon}<span className="text-xs">{label}</span></span>
-      {children}
     </div>
   )
 }
