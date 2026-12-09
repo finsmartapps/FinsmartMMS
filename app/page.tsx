@@ -9,7 +9,7 @@ export default async function RootPage() {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('role, has_sales, has_marketing, has_account_pursuit, has_pms')
+    .select('role, has_sales, has_marketing, has_warehouse, has_advocacy, has_ms_social, has_account_pursuit, has_pms')
     .eq('id', user.id)
     .single()
 
@@ -20,6 +20,9 @@ export default async function RootPage() {
     else redirect('/sales/telecaller')
   }
   if (profile.has_marketing) redirect('/marketing')
+  if (profile.has_warehouse) redirect('/warehouse')
+  if (profile.has_advocacy) redirect('/advocacy')
+  if (profile.has_ms_social) redirect('/ms-social')
   if (profile.has_account_pursuit) redirect('/account-pursuit')
   if (profile.has_pms) redirect('/pms')
 
