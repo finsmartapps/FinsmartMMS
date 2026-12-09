@@ -1,0 +1,134 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import { ChevronDown, ChevronRight, ListChecks, Plus } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
+import { createTask, nextPosition, updateTask } from '@/lib/pms/data'
+import { PRIORITY_META } from '@/lib/pms/types'
+import type { Project, Section, Task } from '@/lib/pms/types'
+import { dueLabel, TONE_CLASS } from '@/lib/pms/ui'
+import { usePms } from '../PmsContext'
+import { Avatar, CheckCircle, Pill } from '../Bits'
+
+export function ListView({ project, sections, tasks, reload }: { project: Project; sections: Section[]; tasks: Task[]; reload: () => void }) {
+  const { me, member, openTask, bump } = usePms()
+  const db = useMemo(() => createClient(), [])
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [newSection, setNewSection] = useState('')
+  const tops = tasks.filter(t => !t.parent_id)
+  const subCount = (id: string) => {
+    const s = tasks.filter(t => t.parent_id === id)
+    return s.length ? `${s.filter(x => x.completed).length}/${s.length}` : null
+  }
+
+  const groups: { id: string | null; name: string; items: Task[] }[] = [
+    ...sections.map(s => ({ id: s.id as string | null, name: s.name, items: tops.filter(t => t.section_id === s.id) })),
+  ]
+  const loose = tops.filter(t => !t.section_id || !sections.some(s => s.id === t.section_id))
+  if (loose.length) groups.unshift({ id: null, name: 'No section', items: loose })
+
+  const add = async (sectionId: string | null, items: Task[]) => {
+    const key = sectionId ?? 'none'
+    const title = (drafts[key] ?? '').trim()
+    if (!title) return
+    setDrafts({ ...drafts, [key]: '' })
+    await createTask(db, { title, project_id: project.id, section_id: sectionId, position: nextPosition(items) }, me.id)
+    reload(); bump()
+  }
+
+  const toggle = async (t: Task) => { await updateTask(db, t.id, { completed: !t.completed }); reload(); bump() }
+
+  const addSection = async () => {
+    const name = newSection.trim()
+    if (!name) return
+    setNewSection('')
+    await db.from('pms_sections').insert({ project_id: project.id, name, position: nextPosition(sections) })
+    reload()
+  }
+
+  return (
+    <div className="px-4 pb-24 md:px-8">
+      <div className="hidden grid-cols-[minmax(0,1fr)_150px_110px_90px] items-center gap-3 border-b border-slate-200 px-2 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-400 md:grid">
+        <span>Task name</span><span>Assignee</span><span>Due date</span><span>Priority</span>
+      </div>
+
+      {groups.map(g => {
+        const key = g.id ?? 'none'
+        const open = !collapsed[key]
+        return (
+          <div key={key} className="mt-4">
+            <div className="group flex items-center gap-1.5">
+              <button onClick={() => setCollapsed({ ...collapsed, [key]: open })} className="rounded p-1 text-slate-400 hover:bg-slate-100">
+                {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+              </button>
+              {g.id ? (
+                <input
+                  defaultValue={g.name}
+                  onBlur={async e => { const v = e.target.value.trim(); if (v && v !== g.name) { await db.from('pms_sections').update({ name: v }).eq('id', g.id!); reload() } }}
+                  className="rounded bg-transparent px-1 text-[15px] font-bold text-slate-900 outline-none focus:bg-slate-100"
+                />
+              ) : <span className="px-1 text-[15px] font-bold text-slate-900">{g.name}</span>}
+              <span className="text-xs text-slate-400">{g.items.length}</span>
+              {g.id && (
+                <button
+                  onClick={async () => { if (confirm(`Delete section "${g.name}"? Its tasks stay in the project.`)) { await db.from('pms_sections').delete().eq('id', g.id!); reload() } }}
+                  className="ml-1 hidden text-[11px] text-slate-300 hover:text-red-500 group-hover:inline"
+                >delete</button>
+              )}
+            </div>
+
+            {open && (
+              <div className="mt-1">
+                {g.items.map(t => {
+                  const due = dueLabel(t.due_date)
+                  const subs = subCount(t.id)
+                  return (
+                    <div
+                      key={t.id}
+                      onClick={() => openTask(t.id)}
+                      className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-slate-100 px-2 py-2 transition-colors hover:bg-slate-50 md:grid-cols-[minmax(0,1fr)_150px_110px_90px]"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <CheckCircle done={t.completed} onToggle={() => toggle(t)} />
+                        <span className={`truncate text-sm ${t.completed ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{t.title}</span>
+                        {subs && <span className="flex shrink-0 items-center gap-1 text-[11px] text-slate-400"><ListChecks size={12} />{subs}</span>}
+                      </div>
+                      <div className="hidden items-center gap-2 md:flex">
+                        <Avatar m={member(t.assignee_id)} size={22} />
+                        <span className="truncate text-xs text-slate-600">{member(t.assignee_id)?.name}</span>
+                      </div>
+                      <span className={`hidden text-xs font-medium md:block ${due ? TONE_CLASS[due.tone] : ''}`}>{due?.text}</span>
+                      <div className="hidden md:block">{t.priority && <Pill {...PRIORITY_META[t.priority]} />}</div>
+                      <div className="md:hidden"><Avatar m={member(t.assignee_id)} size={22} /></div>
+                    </div>
+                  )
+                })}
+                <div className="flex items-center gap-2.5 px-2 py-2">
+                  <Plus size={16} className="text-slate-300" />
+                  <input
+                    value={drafts[key] ?? ''}
+                    onChange={e => setDrafts({ ...drafts, [key]: e.target.value })}
+                    onKeyDown={e => e.key === 'Enter' && add(g.id, g.items)}
+                    placeholder="Add task…"
+                    className="w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )
+      })}
+
+      <div className="mt-6 flex items-center gap-2">
+        <input
+          value={newSection}
+          onChange={e => setNewSection(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && addSection()}
+          placeholder="+ Add section"
+          className="rounded-lg border border-dashed border-slate-300 bg-transparent px-3 py-1.5 text-sm outline-none placeholder:text-slate-400 focus:border-red-300"
+        />
+      </div>
+    </div>
+  )
+}

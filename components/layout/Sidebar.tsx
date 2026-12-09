@@ -34,6 +34,7 @@ interface Props {
   hasAdvocacy: boolean
   hasMsSocial: boolean
   hasAccountPursuit: boolean
+  hasPms?: boolean
   allowedSalesModules: string[]
 }
 
@@ -228,6 +229,7 @@ interface NavContentProps {
   hasAdvocacy: boolean
   hasMsSocial: boolean
   hasAccountPursuit: boolean
+  hasPms?: boolean
   isManager: boolean
   isAdmin: boolean
   salesGroups: NavGroup[]
@@ -260,7 +262,7 @@ function getAdvocacyGroups(isAdmin: boolean): NavGroup[] {
 }
 
 function NavContent({
-  hasSales, hasMarketing, hasWarehouse, hasAdvocacy, hasMsSocial, hasAccountPursuit,
+  hasSales, hasMarketing, hasWarehouse, hasAdvocacy, hasMsSocial, hasAccountPursuit, hasPms,
   isManager, isAdmin, salesGroups, pathname, onNav,
 }: NavContentProps) {
   return (
@@ -318,6 +320,9 @@ function NavContent({
           pathname={pathname}
           onNav={onNav}
         />
+      )}
+      {hasPms && (
+        <a href="/pms" className="mx-3 mb-2 mt-1 flex items-center gap-2 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 px-3 py-2 text-[13px] font-semibold text-white shadow-sm">Finsmart Projects →</a>
       )}
       {(isAdmin || isManager) && (
         <ModuleSection
@@ -387,6 +392,7 @@ export function Sidebar({
   hasAdvocacy,
   hasMsSocial,
   hasAccountPursuit,
+  hasPms,
   allowedSalesModules,
 }: Props) {
   const router = useRouter()
@@ -416,7 +422,7 @@ export function Sidebar({
   }
 
   const navProps: NavContentProps = {
-    hasSales, hasMarketing, hasWarehouse, hasAdvocacy, hasMsSocial, hasAccountPursuit,
+    hasSales, hasMarketing, hasWarehouse, hasAdvocacy, hasMsSocial, hasAccountPursuit, hasPms,
     salesGroups, pathname,
     isManager: salesRole === 'manager',
     isAdmin: salesRole === 'admin',

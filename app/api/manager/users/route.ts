@@ -18,7 +18,7 @@ export async function GET() {
   if (!user || !db) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const { data: users, error } = await db
     .from('profiles')
-    .select('id, name, email, role, is_active, has_sales, has_marketing, has_warehouse, has_advocacy, has_ms_social, has_account_pursuit, created_at')
+    .select('id, name, email, role, is_active, has_sales, has_marketing, has_warehouse, has_advocacy, has_ms_social, has_account_pursuit, has_pms, created_at')
     .order('name')
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ users })
@@ -29,13 +29,13 @@ export async function POST(req: NextRequest) {
   const { user, db, authAdmin } = await assertManager()
   if (!user || !db || !authAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
-  const { name, email, password, role, has_sales, has_marketing, has_warehouse, has_advocacy, has_ms_social, has_account_pursuit } = await req.json()
+  const { name, email, password, role, has_sales, has_marketing, has_warehouse, has_advocacy, has_ms_social, has_account_pursuit, has_pms } = await req.json()
 
   if (!name?.trim() || !email?.trim() || !password?.trim())
     return NextResponse.json({ error: 'Name, email and password are required.' }, { status: 400 })
   if (password.length < 6)
     return NextResponse.json({ error: 'Password must be at least 6 characters.' }, { status: 400 })
-  if (!has_sales && !has_marketing && !has_warehouse && !has_advocacy && !has_ms_social && !has_account_pursuit)
+  if (!has_sales && !has_marketing && !has_warehouse && !has_advocacy && !has_ms_social && !has_account_pursuit && !has_pms)
     return NextResponse.json({ error: 'Select at least one module.' }, { status: 400 })
   if (!['manager', 'telecaller', 'warehouse_user', 'employee'].includes(role))
     return NextResponse.json({ error: 'Invalid role.' }, { status: 400 })
@@ -59,6 +59,7 @@ export async function POST(req: NextRequest) {
     has_advocacy: Boolean(has_advocacy),
     has_ms_social: Boolean(has_ms_social),
     has_account_pursuit: Boolean(has_account_pursuit),
+    has_pms: Boolean(has_pms),
   })
 
   if (profileError) {
@@ -87,7 +88,7 @@ export async function PATCH(req: NextRequest) {
     updates.role = fields.role ?? null
   }
 
-  for (const key of ['has_sales', 'has_marketing', 'has_warehouse', 'has_advocacy', 'has_ms_social', 'has_account_pursuit'] as const) {
+  for (const key of ['has_sales', 'has_marketing', 'has_warehouse', 'has_advocacy', 'has_ms_social', 'has_account_pursuit', 'has_pms'] as const) {
     if (key in fields) updates[key] = Boolean(fields[key])
   }
 

@@ -1,0 +1,221 @@
+'use client'
+
+import { Suspense, useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { usePathname, useRouter } from 'next/navigation'
+import { BarChart3, Bell, CheckCircle2, Home, LayoutGrid, Menu, Plus, Search, Users, X, ArrowLeft } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
+import { createProject } from '@/lib/pms/data'
+import { PROJECT_COLORS } from '@/lib/pms/types'
+import type { Task } from '@/lib/pms/types'
+import { PmsProvider, usePms } from './PmsContext'
+import { TaskPanel } from './TaskPanel'
+import { Avatar } from './Bits'
+
+export function PmsShell({ me, children }: { me: { id: string; name: string; isAdmin: boolean }; children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-white" />}>
+      <PmsProvider me={me}>
+        <Frame>{children}</Frame>
+      </PmsProvider>
+    </Suspense>
+  )
+}
+
+function Frame({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const pathname = usePathname()
+  useEffect(() => { setOpen(false) }, [pathname])
+  return (
+    <div className="flex min-h-screen bg-[#FAFAF9] text-slate-800" style={{ fontFamily: "'Inter', -apple-system, 'Segoe UI', sans-serif" }}>
+      <aside className={`fixed inset-y-0 left-0 z-40 w-64 transform border-r border-slate-200/70 bg-white transition-transform md:static md:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+        <Sidebar />
+      </aside>
+      {open && <div className="fixed inset-0 z-30 bg-slate-900/30 md:hidden" onClick={() => setOpen(false)} />}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Topbar onMenu={() => setOpen(true)} />
+        <main className="min-w-0 flex-1">{children}</main>
+      </div>
+      <TaskPanel />
+    </div>
+  )
+}
+
+function NavLink({ href, icon, label, badge }: { href: string; icon: React.ReactNode; label: string; badge?: number }) {
+  const pathname = usePathname()
+  const active = href === '/pms' ? pathname === '/pms' : pathname.startsWith(href)
+  return (
+    <Link
+      href={href}
+      className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+        active ? 'bg-red-50 text-red-700' : 'text-slate-600 hover:bg-slate-100'
+      }`}
+    >
+      {icon}
+      <span className="flex-1">{label}</span>
+      {!!badge && <span className="rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">{badge}</span>}
+    </Link>
+  )
+}
+
+function Sidebar() {
+  const { projects, me, unread, refreshProjects } = usePms()
+  const pathname = usePathname()
+  const router = useRouter()
+  const [creating, setCreating] = useState(false)
+  const live = projects.filter(p => !p.is_archived)
+
+  return (
+    <div className="flex h-full flex-col">
+      <Link href="/pms" className="flex items-center gap-2.5 px-5 py-5">
+        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-red-600 to-orange-500 text-sm font-extrabold text-white shadow-sm shadow-red-500/30">F</span>
+        <span className="leading-tight">
+          <span className="block text-[15px] font-extrabold tracking-tight text-slate-900">Finsmart</span>
+          <span className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-red-600">Projects</span>
+        </span>
+      </Link>
+
+      <nav className="space-y-0.5 px-3">
+        <NavLink href="/pms" icon={<Home size={17} />} label="Home" />
+        <NavLink href="/pms/my-tasks" icon={<CheckCircle2 size={17} />} label="My tasks" />
+        <NavLink href="/pms/inbox" icon={<Bell size={17} />} label="Inbox" badge={unread} />
+        <NavLink href="/pms/dashboard" icon={<BarChart3 size={17} />} label="Dashboard" />
+        <NavLink href="/pms/workload" icon={<Users size={17} />} label="Workload" />
+      </nav>
+
+      <div className="mt-5 flex items-center justify-between px-5">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Projects</p>
+        <button onClick={() => setCreating(true)} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600" title="New project"><Plus size={15} /></button>
+      </div>
+      <div className="mt-1 flex-1 space-y-0.5 overflow-y-auto px-3 pb-3">
+        {live.map(p => {
+          const active = pathname === `/pms/projects/${p.id}`
+          return (
+            <Link
+              key={p.id}
+              href={`/pms/projects/${p.id}`}
+              className={`flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition-colors ${active ? 'bg-slate-100 font-semibold text-slate-900' : 'text-slate-600 hover:bg-slate-50'}`}
+            >
+              <span className="h-2.5 w-2.5 shrink-0 rounded-[4px]" style={{ background: p.color }} />
+              <span className="truncate">{p.name}</span>
+            </Link>
+          )
+        })}
+        {live.length === 0 && <p className="px-3 py-2 text-xs text-slate-400">No projects yet.</p>}
+      </div>
+
+      <div className="space-y-2 border-t border-slate-100 p-3">
+        <Link href="/" className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-50">
+          <ArrowLeft size={14} /> Back to FinsmartHQ
+        </Link>
+        <div className="flex items-center gap-2.5 px-3 py-1">
+          <Avatar m={{ id: me.id, name: me.name, email: '' }} size={26} />
+          <span className="truncate text-xs font-semibold text-slate-700">{me.name}</span>
+        </div>
+      </div>
+
+      {creating && (
+        <NewProject
+          onClose={() => setCreating(false)}
+          onCreated={async id => { await refreshProjects(); setCreating(false); router.push(`/pms/projects/${id}`) }}
+        />
+      )}
+    </div>
+  )
+}
+
+function NewProject({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
+  const { me } = usePms()
+  const db = useMemo(() => createClient(), [])
+  const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
+  const [color, setColor] = useState(PROJECT_COLORS[0])
+  const [saving, setSaving] = useState(false)
+  const [err, setErr] = useState('')
+
+  const save = async () => {
+    if (!name.trim()) return
+    setSaving(true)
+    const p = await createProject(db, { name: name.trim(), description: description.trim() || null, color }, me.id)
+    setSaving(false)
+    if (!p) { setErr('Could not create the project. Has the PMS database migration been run?'); return }
+    onCreated(p.id)
+  }
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/30 p-4" onClick={onClose}>
+      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-bold text-slate-900">New project</h2>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700"><X size={18} /></button>
+        </div>
+        <label className="text-xs font-semibold text-slate-500">Project name</label>
+        <input autoFocus value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Enter' && save()} placeholder="e.g. Website relaunch"
+          className="mb-3 mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100" />
+        <label className="text-xs font-semibold text-slate-500">Description (optional)</label>
+        <textarea value={description} onChange={e => setDescription(e.target.value)} rows={2}
+          className="mb-3 mt-1 w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100" />
+        <label className="text-xs font-semibold text-slate-500">Colour</label>
+        <div className="mb-5 mt-1.5 flex flex-wrap gap-2">
+          {PROJECT_COLORS.map(c => (
+            <button key={c} onClick={() => setColor(c)} className={`h-7 w-7 rounded-lg transition-transform ${color === c ? 'scale-110 ring-2 ring-offset-2 ring-slate-400' : ''}`} style={{ background: c }} />
+          ))}
+        </div>
+        {err && <p className="mb-3 text-xs text-red-600">{err}</p>}
+        <button onClick={save} disabled={!name.trim() || saving}
+          className="w-full rounded-lg bg-gradient-to-br from-red-600 to-orange-500 py-2.5 text-sm font-semibold text-white shadow-sm disabled:opacity-50">
+          {saving ? 'Creating…' : 'Create project'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function Topbar({ onMenu }: { onMenu: () => void }) {
+  const { openTask, projects } = usePms()
+  const db = useMemo(() => createClient(), [])
+  const [q, setQ] = useState('')
+  const [hits, setHits] = useState<Task[]>([])
+  const [focus, setFocus] = useState(false)
+
+  useEffect(() => {
+    const term = q.trim()
+    if (term.length < 2) { setHits([]); return }
+    const t = setTimeout(async () => {
+      const { data } = await db.from('pms_tasks').select('*').ilike('title', `%${term}%`).limit(8)
+      setHits((data ?? []) as Task[])
+    }, 200)
+    return () => clearTimeout(t)
+  }, [q, db])
+
+  return (
+    <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200/70 bg-white/80 px-4 py-2.5 backdrop-blur md:px-6">
+      <button onClick={onMenu} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 md:hidden"><Menu size={18} /></button>
+      <div className="relative w-full max-w-md">
+        <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input
+          value={q}
+          onChange={e => setQ(e.target.value)}
+          onFocus={() => setFocus(true)}
+          onBlur={() => setTimeout(() => setFocus(false), 150)}
+          placeholder="Search tasks"
+          className="w-full rounded-full border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none transition-all focus:border-red-300 focus:bg-white focus:ring-2 focus:ring-red-100"
+        />
+        {focus && hits.length > 0 && (
+          <div className="absolute left-0 right-0 top-full mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+            {hits.map(h => {
+              const p = projects.find(x => x.id === h.project_id)
+              return (
+                <button key={h.id} onMouseDown={() => { openTask(h.id); setQ('') }} className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-slate-50">
+                  <LayoutGrid size={14} className="text-slate-300" />
+                  <span className="flex-1 truncate">{h.title}</span>
+                  {p && <span className="rounded px-1.5 text-[10px] font-semibold text-white" style={{ background: p.color }}>{p.name}</span>}
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </div>
+    </header>
+  )
+}

@@ -1,0 +1,34 @@
+import { redirect } from 'next/navigation'
+import type { Metadata } from 'next'
+import { createClient } from '@/lib/supabase/server'
+import { PmsShell } from '@/components/pms/PmsShell'
+
+export const metadata: Metadata = { title: 'Finsmart Projects' }
+
+export default async function PmsLayout({ children }: { children: React.ReactNode }) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('name, role, has_pms, is_active')
+    .eq('id', user.id)
+    .single()
+
+  if (!profile || !profile.is_active) redirect('/login')
+  if (!profile.has_pms) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#FAFAF9] p-6">
+        <div className="max-w-sm rounded-2xl bg-white p-8 text-center shadow-lg">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-red-600 to-orange-500 text-xl font-extrabold text-white">F</div>
+          <h1 className="text-lg font-bold text-slate-900">Finsmart Projects</h1>
+          <p className="mt-2 text-sm text-slate-500">You do not have access yet. Ask an admin to switch on Projects for your account.</p>
+          <a href="/" className="mt-5 inline-block text-sm font-semibold text-red-600">Back to FinsmartHQ</a>
+        </div>
+      </div>
+    )
+  }
+
+  return <PmsShell me={{ id: user.id, name: profile.name, isAdmin: profile.role === 'admin' }}>{children}</PmsShell>
+}
