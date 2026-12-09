@@ -59,7 +59,7 @@ export async function GET(req: NextRequest) {
   }
 
   let emailed = 0
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://finsmart-mms-hazel.vercel.app'
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://finsmarthq.vercel.app'
   for (const [ownerId, items] of byOwner) {
     const owner = owners.get(ownerId)!
     const rowsHtml = items.map(r => {

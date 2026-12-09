@@ -19,7 +19,7 @@ export const SIGNATURE = {
   title: 'Business Development Manager',
   phones: ['+1 631 505 5757', '+91 77440 99934'],
   email: 'piyush.d@finsmartaccounting.com',
-  photo: process.env.ABM_SIGNATURE_PHOTO || 'https://finsmart-mms-hazel.vercel.app/signatures/piyush.png',
+  photo: process.env.ABM_SIGNATURE_PHOTO || 'https://finsmarthq.vercel.app/signatures/piyush.png',
 }
 
 const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')

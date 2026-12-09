@@ -73,7 +73,7 @@ export async function scheduleFollowups(db: Db, opts: { max?: number } = {}): Pr
     const { data: rows } = await db.from('abm_contacts').select('id, owner_id').in('id', created.map(x => x.contactId))
     const byOwner = new Map<string, number>()
     for (const r of rows ?? []) if (r.owner_id) byOwner.set(r.owner_id, (byOwner.get(r.owner_id) ?? 0) + 1)
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://finsmart-mms-hazel.vercel.app'
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://finsmarthq.vercel.app'
     for (const [ownerId, count] of byOwner) {
       const { data: owner } = await db.from('profiles').select('name, email, is_active').eq('id', ownerId).single()
       if (!owner?.email || owner.is_active === false) continue

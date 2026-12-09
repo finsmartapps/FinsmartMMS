@@ -5,7 +5,7 @@ name: ABM sender
 # so extra runs are harmless. Free: GitHub Actions minutes on a public repo are unlimited.
 #
 # Required repository secrets (Settings > Secrets and variables > Actions):
-#   ABM_BASE_URL  e.g. https://finsmart-mms-hazel.vercel.app   (no trailing slash)
+#   ABM_BASE_URL  e.g. https://finsmarthq.vercel.app   (no trailing slash)
 #   CRON_SECRET   the same value as CRON_SECRET in Vercel
 
 on:

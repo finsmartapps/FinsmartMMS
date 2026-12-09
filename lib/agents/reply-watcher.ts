@@ -126,7 +126,7 @@ async function applyReply(db: Db, contact: any, account: any, cls: ReplyClass, t
 async function alertOwner(db: Db, contact: any, accountName: string, cls: ReplyClass, summary: string, subject: string): Promise<void> {
   const { data: owner } = await db.from('profiles').select('name, email, is_active').eq('id', contact.owner_id).single()
   if (!owner?.email || owner.is_active === false) return
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://finsmart-mms-hazel.vercel.app'
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://finsmarthq.vercel.app'
   const label = ({ interested: 'is INTERESTED', question: 'asked a question', referral: 'pointed you to someone else', other: 'replied' } as Record<string, string>)[cls] ?? 'replied'
   const name = `${contact.first_name} ${contact.last_name ?? ''}`.trim()
   const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;margin:0 auto;">
