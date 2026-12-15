@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { Panel } from '@/components/marketing/ui/panel'
 import { GitMerge, X, Briefcase, User } from 'lucide-react'
-import { classifyLeadSource, CATEGORY_STYLES, formatUSD, annualContractValue } from '@/lib/leads'
+import { classifyLeadSource, CATEGORY_STYLES, formatUSD, annualContractValue, hoursToSeats, formatSeats } from '@/lib/leads'
 
 interface LeadLite {
   lead_source:         string | null
@@ -17,6 +17,7 @@ interface LeadLite {
   assigned_to:         string | null
   lead_date?:          string | null
   successful_meetings?: boolean | null
+  closed_hours?:       number | null
 }
 
 function isClosed(l: LeadLite) {
@@ -34,16 +35,17 @@ export default function SourceFunnelChart({ leads }: { leads: LeadLite[] }) {
   const [drill, setDrill] = useState<DrillDown | null>(null)
 
   const rows = useMemo(() => {
-    const map: Record<string, { total: number; mql: number; sql: number; nbec: number; nbnc: number; other: number; meetings: number; arr: number }> = {}
+    const map: Record<string, { total: number; mql: number; sql: number; nbec: number; nbnc: number; other: number; meetings: number; arr: number; seats: number }> = {}
     for (const l of leads) {
       const src = l.lead_source?.trim() || 'Unspecified'
-      if (!map[src]) map[src] = { total: 0, mql: 0, sql: 0, nbec: 0, nbnc: 0, other: 0, meetings: 0, arr: 0 }
+      if (!map[src]) map[src] = { total: 0, mql: 0, sql: 0, nbec: 0, nbnc: 0, other: 0, meetings: 0, arr: 0, seats: 0 }
       map[src].total++
       if (l.lead_status === 'MQL') map[src].mql++
       if (l.lead_status === 'SQL') map[src].sql++
       if (l.successful_meetings) map[src].meetings++
       if (isClosed(l)) {
         map[src].arr += annualContractValue(Number(l.mrr_value) || 0, Number(l.one_time_revenue) || 0)
+        map[src].seats += hoursToSeats(l.closed_hours ?? 0)
         const ct = (l.customer_type ?? '').trim().toUpperCase()
         if (ct === 'NBEC') map[src].nbec++
         else if (ct === 'NBNC') map[src].nbnc++
@@ -56,8 +58,8 @@ export default function SourceFunnelChart({ leads }: { leads: LeadLite[] }) {
   }, [leads])
 
   const totals = rows.reduce(
-    (acc, r) => ({ total: acc.total + r.total, mql: acc.mql + r.mql, sql: acc.sql + r.sql, customers: acc.customers + r.customers, nbec: acc.nbec + r.nbec, nbnc: acc.nbnc + r.nbnc, meetings: acc.meetings + r.meetings, arr: acc.arr + r.arr }),
-    { total: 0, mql: 0, sql: 0, customers: 0, nbec: 0, nbnc: 0, meetings: 0, arr: 0 },
+    (acc, r) => ({ total: acc.total + r.total, mql: acc.mql + r.mql, sql: acc.sql + r.sql, customers: acc.customers + r.customers, nbec: acc.nbec + r.nbec, nbnc: acc.nbnc + r.nbnc, meetings: acc.meetings + r.meetings, arr: acc.arr + r.arr, seats: acc.seats + r.seats }),
+    { total: 0, mql: 0, sql: 0, customers: 0, nbec: 0, nbnc: 0, meetings: 0, arr: 0, seats: 0 },
   )
 
   // Modal leads
@@ -106,6 +108,7 @@ export default function SourceFunnelChart({ leads }: { leads: LeadLite[] }) {
                 <th className="px-4 py-2.5 text-right font-bold text-fuchsia-500 uppercase tracking-wider">NBNC</th>
                 <th className="px-4 py-2.5 text-right font-bold text-sky-500 uppercase tracking-wider">Meetings</th>
                 <th className="px-4 py-2.5 text-right font-bold text-fuchsia-600 uppercase tracking-wider">Closed</th>
+                <th className="px-4 py-2.5 text-right font-bold text-teal-600 uppercase tracking-wider">Seats</th>
                 <th className="px-4 py-2.5 text-right font-bold text-fuchsia-600 uppercase tracking-wider">Conv %</th>
                 <th className="px-4 py-2.5 text-right font-bold text-emerald-600 uppercase tracking-wider pr-5">Total ARR</th>
               </tr>
@@ -166,6 +169,12 @@ export default function SourceFunnelChart({ leads }: { leads: LeadLite[] }) {
                         ? <span onClick={() => setDrill({ source: r.source, filter: 'ALL' })} className={`font-bold text-fuchsia-700 ${clickable}`}>{r.customers}</span>
                         : <span className="text-slate-400">0</span>}
                     </td>
+                    {/* Seats (closed hours / 160) */}
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {r.seats > 0
+                        ? <span className="font-bold text-teal-700">{formatSeats(r.seats)}</span>
+                        : <span className="text-slate-300">—</span>}
+                    </td>
                     <td className="px-4 py-3 text-right tabular-nums">
                       <div className="flex items-center justify-end gap-2">
                         <div className="w-14 h-1.5 rounded-full bg-slate-100 overflow-hidden">
@@ -191,6 +200,7 @@ export default function SourceFunnelChart({ leads }: { leads: LeadLite[] }) {
                 <td className="px-4 py-2.5 text-right font-bold text-fuchsia-700 tabular-nums">{totals.nbnc}</td>
                 <td className="px-4 py-2.5 text-right font-bold text-sky-700 tabular-nums">{totals.meetings}</td>
                 <td className="px-4 py-2.5 text-right font-bold text-fuchsia-700 tabular-nums">{totals.customers}</td>
+                <td className="px-4 py-2.5 text-right font-bold text-teal-700 tabular-nums">{formatSeats(totals.seats)}</td>
                 <td className="px-4 py-2.5 text-right font-bold text-fuchsia-700 tabular-nums">
                   {totals.total > 0 ? ((totals.customers / totals.total) * 100).toFixed(1) : '0.0'}%
                 </td>
@@ -269,7 +279,7 @@ export default function SourceFunnelChart({ leads }: { leads: LeadLite[] }) {
                   <table className="w-full text-xs">
                     <thead className="sticky top-0 bg-slate-50 border-b border-slate-100">
                       <tr>
-                        {['#', 'Name', 'Company', 'Type', 'MRR', 'One-time', 'ARR', 'Assigned'].map(h => (
+                        {['#', 'Name', 'Company', 'Type', 'Seats', 'MRR', 'One-time', 'ARR', 'Assigned'].map(h => (
                           <th key={h} className="px-4 py-2.5 text-left font-bold text-slate-500 uppercase tracking-wider whitespace-nowrap">{h}</th>
                         ))}
                       </tr>
@@ -302,6 +312,7 @@ export default function SourceFunnelChart({ leads }: { leads: LeadLite[] }) {
                                 ? <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ring-1 ${TYPE_COLOR[ct] ?? 'bg-slate-100 text-slate-600 ring-slate-200'}`}>{ct}</span>
                                 : <span className="text-slate-300">—</span>}
                             </td>
+                            <td className="px-4 py-3 text-slate-700 tabular-nums">{formatSeats(hoursToSeats(l.closed_hours ?? 0))}</td>
                             <td className="px-4 py-3 text-slate-700 tabular-nums">{mrr > 0 ? formatUSD(mrr) : '—'}</td>
                             <td className="px-4 py-3 text-slate-700 tabular-nums">{ot  > 0 ? formatUSD(ot)  : '—'}</td>
                             <td className="px-4 py-3 font-semibold text-indigo-700 tabular-nums">{acv > 0 ? formatUSD(acv) : '—'}</td>
@@ -314,6 +325,9 @@ export default function SourceFunnelChart({ leads }: { leads: LeadLite[] }) {
                       <tr>
                         <td className="px-4 py-2.5 text-[10px] font-bold text-slate-500 uppercase tracking-wider" colSpan={4}>
                           Total · {modalLeads.length} deal{modalLeads.length === 1 ? '' : 's'}
+                        </td>
+                        <td className="px-4 py-2.5 font-extrabold text-slate-700 tabular-nums">
+                          {formatSeats(modalLeads.reduce((s, l) => s + hoursToSeats(l.closed_hours ?? 0), 0))}
                         </td>
                         <td className="px-4 py-2.5 font-extrabold text-slate-700 tabular-nums">
                           {formatUSD(modalLeads.reduce((s, l) => s + (Number(l.mrr_value) || 0), 0))}

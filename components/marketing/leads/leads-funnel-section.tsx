@@ -32,6 +32,7 @@ interface LeadLite {
   assigned_to:         string | null
   successful_meetings: boolean | null
   meeting_outcome:     string | null
+  closed_hours?:       number | null
 }
 
 function isoDate(d: Date) {
@@ -185,6 +186,7 @@ export default function LeadsFunnelSection({ leads }: { leads: LeadLite[] }) {
           assigned_to:          l.assigned_to,
           lead_date:            l.lead_date,
           successful_meetings:  l.successful_meetings,
+          closed_hours:         l.closed_hours,
         }))}
       />
     </div>
