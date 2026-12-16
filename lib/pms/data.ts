@@ -66,7 +66,31 @@ export async function updateTask(db: Db, id: string, patch: Partial<Task>) {
 
 export async function createTask(db: Db, t: Partial<Task>, userId: string): Promise<Task | null> {
   const { data } = await db.from('pms_tasks').insert({ ...t, creator_id: userId }).select().single()
+  if (data) await addFollowers(db, data.id, [userId, t.assignee_id], userId)
   return (data as Task) ?? null
+}
+
+// Collaborators (followers), like Asana: one assignee, many collaborators who get notified.
+export async function fetchFollowers(db: Db, taskId: string): Promise<string[]> {
+  const { data } = await db.from('pms_task_followers').select('user_id').eq('task_id', taskId)
+  return (data ?? []).map((r: { user_id: string }) => r.user_id)
+}
+
+export async function addFollowers(db: Db, taskId: string, userIds: (string | null | undefined)[], addedBy: string) {
+  const rows = [...new Set(userIds.filter(Boolean) as string[])].map(user_id => ({ task_id: taskId, user_id, added_by: addedBy }))
+  if (rows.length) await db.from('pms_task_followers').upsert(rows, { onConflict: 'task_id,user_id', ignoreDuplicates: true })
+}
+
+export async function removeFollower(db: Db, taskId: string, userId: string) {
+  await db.from('pms_task_followers').delete().eq('task_id', taskId).eq('user_id', userId)
+}
+
+export async function fetchFollowingTasks(db: Db, userId: string): Promise<Task[]> {
+  const { data: f } = await db.from('pms_task_followers').select('task_id').eq('user_id', userId)
+  const ids = (f ?? []).map((r: { task_id: string }) => r.task_id)
+  if (!ids.length) return []
+  const { data } = await db.from('pms_tasks').select('*').in('id', ids).order('due_date', { ascending: true, nullsFirst: false })
+  return (data ?? []) as Task[]
 }
 
 export async function notify(db: Db, n: Pick<Notification, 'user_id' | 'actor_id' | 'task_id' | 'type' | 'message'>) {

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { addDays, isPast, isToday, parseISO } from 'date-fns'
 import { createClient } from '@/lib/supabase/client'
-import { createTask, fetchAssigned, updateTask } from '@/lib/pms/data'
+import { createTask, fetchAssigned, fetchFollowingTasks, updateTask } from '@/lib/pms/data'
 import type { Task } from '@/lib/pms/types'
 import { dueLabel, TONE_CLASS } from '@/lib/pms/ui'
 import { usePms } from '@/components/pms/PmsContext'
@@ -14,10 +14,14 @@ export default function MyTasksPage() {
   const { me, projects, openTask, version, bump } = usePms()
   const db = useMemo(() => createClient(), [])
   const [tasks, setTasks] = useState<Task[]>([])
+  const [following, setFollowing] = useState<Task[]>([])
   const [draft, setDraft] = useState('')
   const [showDone, setShowDone] = useState(false)
 
-  const load = async () => setTasks(await fetchAssigned(db, me.id))
+  const load = async () => {
+    setTasks(await fetchAssigned(db, me.id))
+    setFollowing(await fetchFollowingTasks(db, me.id))
+  }
   useEffect(() => { load() }, [version]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const open = tasks.filter(t => !t.completed && !t.parent_id)
@@ -31,6 +35,7 @@ export default function MyTasksPage() {
   }
   const order = ['Overdue', 'Today', 'This week', 'Later']
   const done = tasks.filter(t => t.completed && !t.parent_id)
+  const collab = following.filter(t => !t.completed && !t.parent_id && t.assignee_id !== me.id)
 
   const add = async () => {
     const title = draft.trim()
@@ -72,6 +77,13 @@ export default function MyTasksPage() {
           </section>
         )
       })}
+
+      {collab.length > 0 && (
+        <section className="mt-8">
+          <h2 className="mb-1 text-sm font-bold text-slate-900">Collaborating on <span className="font-medium text-slate-500">{collab.length}</span></h2>
+          {collab.map(t => <Row key={t.id} t={t} />)}
+        </section>
+      )}
 
       {done.length > 0 && (
         <section className="mt-8">

@@ -1,11 +1,11 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Calendar, Check, Flag, FolderKanban, LayoutList, Plus, Send, Trash2, UserRound, X } from 'lucide-react'
+import { Calendar, Check, Flag, FolderKanban, LayoutList, Plus, Send, Trash2, UserRound, Users, X } from 'lucide-react'
 import { addDays, format, formatDistanceToNow, nextMonday, parseISO } from 'date-fns'
 import { createClient } from '@/lib/supabase/client'
 import {
-  createTask, fetchComments, fetchSubtasks, fetchTask, mentionedIds, nextPosition, notify, updateTask,
+  addFollowers, createTask, fetchComments, fetchFollowers, fetchSubtasks, fetchTask, mentionedIds, nextPosition, notify, removeFollower, updateTask,
 } from '@/lib/pms/data'
 import { PRIORITY_META } from '@/lib/pms/types'
 import { toIso } from '@/lib/pms/ui'
@@ -20,6 +20,7 @@ export function TaskPanel() {
   const [subs, setSubs] = useState<Task[]>([])
   const [comments, setComments] = useState<Comment[]>([])
   const [sections, setSections] = useState<Section[]>([])
+  const [followers, setFollowers] = useState<string[]>([])
   const [title, setTitle] = useState('')
   const [desc, setDesc] = useState('')
   const [newSub, setNewSub] = useState('')
@@ -33,9 +34,10 @@ export function TaskPanel() {
     if (!t) return
     setTitle(t.title)
     setDesc(t.description ?? '')
-    const [s, c] = await Promise.all([fetchSubtasks(db, id), fetchComments(db, id)])
+    const [s, c, f] = await Promise.all([fetchSubtasks(db, id), fetchComments(db, id), fetchFollowers(db, id)])
     setSubs(s)
     setComments(c)
+    setFollowers(f)
     if (t.project_id) {
       const { data } = await db.from('pms_sections').select('*').eq('project_id', t.project_id).order('position')
       setSections((data ?? []) as Section[])
@@ -67,6 +69,8 @@ export function TaskPanel() {
     const assignee = id || null
     await patch({ assignee_id: assignee })
     if (assignee) {
+      await addFollowers(db, task!.id, [assignee], me.id)
+      setFollowers(await fetchFollowers(db, task!.id))
       await notify(db, { user_id: assignee, actor_id: me.id, task_id: task!.id, type: 'assigned', message: `${me.name} assigned you "${task!.title}"` })
     }
   }
@@ -96,11 +100,26 @@ export function TaskPanel() {
     for (const uid of mentioned) {
       await notify(db, { user_id: uid, actor_id: me.id, task_id: task.id, type: 'mention', message: `${me.name} mentioned you on "${task.title}"` })
     }
-    for (const uid of [task.assignee_id, task.creator_id]) {
-      if (uid && !mentioned.has(uid)) {
+    await addFollowers(db, task.id, [me.id], me.id)   // commenting makes you a collaborator, like Asana
+    setFollowers(await fetchFollowers(db, task.id))
+    const audience = new Set<string>([...followers, ...(task.assignee_id ? [task.assignee_id] : []), ...(task.creator_id ? [task.creator_id] : [])])
+    for (const uid of audience) {
+      if (uid && uid !== me.id && !mentioned.has(uid)) {
         await notify(db, { user_id: uid, actor_id: me.id, task_id: task.id, type: 'comment', message: `${me.name} commented on "${task.title}"` })
       }
     }
+  }
+
+  const addCollab = async (uid: string) => {
+    if (!uid || !task || followers.includes(uid)) return
+    setFollowers([...followers, uid])
+    await addFollowers(db, task.id, [uid], me.id)
+    if (uid !== me.id) await notify(db, { user_id: uid, actor_id: me.id, task_id: task.id, type: 'assigned', message: `${me.name} added you as a collaborator on "${task.title}"` })
+  }
+  const dropCollab = async (uid: string) => {
+    if (!task) return
+    setFollowers(followers.filter(x => x !== uid))
+    await removeFollower(db, task.id, uid)
   }
 
   const remove = async () => {
@@ -123,7 +142,11 @@ export function TaskPanel() {
         <div className="flex items-center gap-3 border-b border-slate-200 bg-white px-5 py-3">
           {task ? (
             <button
-              onClick={() => patch({ completed: !task.completed })}
+              onClick={async () => {
+                const done = !task.completed
+                await patch({ completed: done })
+                if (done) for (const uid of followers) if (uid !== me.id) await notify(db, { user_id: uid, actor_id: me.id, task_id: task.id, type: 'comment', message: `${me.name} completed "${task.title}"` })
+              }}
               className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-bold transition-all ${
                 task.completed
                   ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/25 hover:bg-emerald-700'
@@ -244,6 +267,27 @@ export function TaskPanel() {
                     })}
                   </div>
                 </div>
+              </section>
+
+              <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600"><Users size={13} />Collaborators</h3>
+                <div className="flex flex-wrap items-center gap-2">
+                  {followers.map(uid => {
+                    const m = member(uid)
+                    if (!m) return null
+                    return (
+                      <span key={uid} className="group inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-1 pl-1 pr-2.5 text-xs font-semibold text-slate-700">
+                        <Avatar m={m} size={22} />{m.name}
+                        <button onClick={() => dropCollab(uid)} className="text-slate-400 hover:text-red-600" aria-label={`Remove ${m.name}`}><X size={12} /></button>
+                      </span>
+                    )
+                  })}
+                  <select value="" onChange={e => addCollab(e.target.value)} className="h-8 rounded-full border border-dashed border-slate-300 bg-white px-3 text-xs font-semibold text-slate-600 outline-none hover:border-red-300 focus:border-red-400">
+                    <option value="">+ Add collaborator</option>
+                    {team.filter(m => !followers.includes(m.id)).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  </select>
+                </div>
+                <p className="mt-2 text-[11px] text-slate-500">Collaborators are notified about comments and completion. The assignee stays the one person responsible.</p>
               </section>
 
               <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
