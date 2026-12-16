@@ -28,7 +28,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   useEffect(() => { setOpen(false) }, [pathname])
   return (
     <div className="flex min-h-screen bg-[#EEF0F4] text-slate-800 [&_h1]:font-[family-name:var(--font-nunito)]" style={{ fontFamily: "var(--font-nunito-sans), 'Segoe UI', sans-serif", letterSpacing: 0 }}>
-      <aside className={`fixed inset-y-0 left-0 z-40 w-64 transform bg-[#16161D] transition-transform md:static md:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+      <aside className={`fixed inset-y-0 left-0 z-40 w-64 shrink-0 transform bg-[#16161D] transition-transform md:sticky md:top-0 md:h-screen md:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
         <Sidebar />
       </aside>
       {open && <div className="fixed inset-0 z-30 bg-slate-900/30 md:hidden" onClick={() => setOpen(false)} />}
