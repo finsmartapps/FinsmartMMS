@@ -54,12 +54,12 @@ export default function ProjectPage() {
     <div>
       <div className="px-4 pt-5 md:px-8">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="h-9 w-9 rounded-xl shadow-sm" style={{ background: project.color }} />
+          <span className="h-7 w-7 rounded-lg shadow-sm" style={{ background: project.color }} />
           <input
             key={project.id}
             defaultValue={project.name}
             onBlur={async e => { const v = e.target.value.trim(); if (v && v !== project.name) { await db.from('pms_projects').update({ name: v }).eq('id', id); refreshProjects() } }}
-            className="min-w-0 flex-1 rounded-lg bg-transparent px-1 text-3xl font-semibold tracking-tight text-slate-900 outline-none focus:bg-slate-100"
+            className="min-w-0 flex-1 rounded-lg bg-transparent px-1 text-xl font-semibold tracking-tight text-slate-900 outline-none focus:bg-slate-100"
           />
           <Pill label={st.label} color={st.color} bg={st.bg} />
           <button

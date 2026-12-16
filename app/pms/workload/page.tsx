@@ -36,7 +36,7 @@ export default function WorkloadPage() {
     <div className="mx-auto max-w-6xl px-4 py-8 md:px-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Workload</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Workload</h1>
           <p className="mt-1 text-sm text-slate-500">Open tasks due per person, per week. Darker means busier ({CAPACITY}+ per week is overloaded).</p>
         </div>
         <div className="flex items-center gap-1.5">

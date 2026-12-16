@@ -29,7 +29,7 @@ export default function PmsHome() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 md:px-8">
       <p className="text-sm font-medium text-slate-500">{format(new Date(), 'EEEE, MMMM d')}</p>
-      <h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">{hello}, {me.name.split(' ')[0]}</h1>
+      <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">{hello}, {me.name.split(' ')[0]}</h1>
       <div className="mt-4 flex flex-wrap gap-2">
         <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 ring-1 ring-slate-200">{mine.length} open task{mine.length === 1 ? '' : 's'}</span>
         <span className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 ${overdue ? 'bg-red-50 text-red-700 ring-red-200' : 'bg-white text-slate-600 ring-slate-200'}`}>{overdue} overdue</span>

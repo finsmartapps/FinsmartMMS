@@ -55,7 +55,7 @@ export default function MyTasksPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 md:px-8">
-      <h1 className="text-2xl font-semibold tracking-tight text-slate-900">My tasks</h1>
+      <h1 className="text-xl font-semibold tracking-tight text-slate-900">My tasks</h1>
       <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
         <Plus size={16} className="text-slate-500" />
         <input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} placeholder="Add a task for today…" className="w-full bg-transparent text-sm outline-none placeholder:text-slate-500" />

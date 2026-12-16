@@ -32,7 +32,7 @@ export default function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 md:px-8">
-      <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Dashboard</h1>
+      <h1 className="text-xl font-semibold tracking-tight text-slate-900">Dashboard</h1>
       <p className="mt-1 text-sm text-slate-500">Every project at a glance.</p>
 
       <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
