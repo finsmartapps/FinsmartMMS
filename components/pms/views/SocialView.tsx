@@ -78,7 +78,9 @@ function PreviewModal({ posts, index, setIndex, project, onClose }: { posts: Soc
   )
 }
 
-const cell = 'w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 text-sm text-slate-800 outline-none hover:border-slate-200 focus:border-red-300 focus:bg-white focus:ring-2 focus:ring-red-100'
+const ink = 'text-slate-800'
+const link = 'font-medium text-blue-600 underline decoration-blue-300 underline-offset-2'
+const cell = 'w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 text-sm outline-none hover:border-slate-200 focus:border-red-300 focus:bg-white focus:ring-2 focus:ring-red-100'
 
 export function SocialView({ project }: { project: Project }) {
   const { me, team } = usePms()
@@ -221,7 +223,7 @@ export function SocialView({ project }: { project: Project }) {
               return (
                 <tr key={p.id} className={`border-t border-slate-100 align-top ${missed ? 'bg-red-50/60' : isToday ? 'bg-amber-50/60' : ''}`}>
                   <td className="px-2 py-2">
-                    <input type="date" defaultValue={p.post_date} onBlur={e => e.target.value && e.target.value !== p.post_date && patch(p.id, { post_date: e.target.value }).then(load)} className={cell} />
+                    <input type="date" defaultValue={p.post_date} onBlur={e => e.target.value && e.target.value !== p.post_date && patch(p.id, { post_date: e.target.value }).then(load)} className={`${cell} ${ink}`} />
                     <p className={`px-2 text-[11px] font-semibold ${missed ? 'text-red-600' : isToday ? 'text-amber-700' : 'text-slate-400'}`}>
                       {format(parseISO(p.post_date), 'EEE')}{missed ? ' · missed' : isToday ? ' · today' : diff === 1 ? ' · tomorrow' : ''}
                     </p>
@@ -229,12 +231,12 @@ export function SocialView({ project }: { project: Project }) {
                   <td className="px-2 py-2">
                     <textarea defaultValue={p.caption} rows={3} placeholder="Write the caption…"
                       onBlur={e => e.target.value !== p.caption && patch(p.id, { caption: e.target.value })}
-                      className={`${cell} resize-y leading-snug`} />
+                      className={`${cell} ${ink} resize-y leading-snug`} />
                   </td>
                   <td className="px-2 py-2">
                     <div className="flex items-center gap-1">
                       <input defaultValue={p.image_url ?? ''} placeholder="https://drive.google.com/…"
-                        onBlur={e => (e.target.value.trim() || null) !== p.image_url && patch(p.id, { image_url: e.target.value.trim() || null })} className={`${cell} ${p.image_url ? 'font-medium text-blue-600' : ''}`} />
+                        onBlur={e => (e.target.value.trim() || null) !== p.image_url && patch(p.id, { image_url: e.target.value.trim() || null })} className={`${cell} ${p.image_url ? link : ink}`} />
                       {p.image_url && <a href={p.image_url} target="_blank" rel="noreferrer" className="shrink-0 rounded p-1 text-blue-500 hover:text-blue-700" title="Open image"><ExternalLink size={14} /></a>}
                     </div>
                   </td>
@@ -245,13 +247,13 @@ export function SocialView({ project }: { project: Project }) {
                     </select>
                   </td>
                   <td className="px-2 py-2">
-                    <select value={p.post_type ?? ''} onChange={e => patch(p.id, { post_type: (e.target.value || null) as SocialType | null })} className={cell}>
+                    <select value={p.post_type ?? ''} onChange={e => patch(p.id, { post_type: (e.target.value || null) as SocialType | null })} className={`${cell} ${ink}`}>
                       <option value="">–</option>
                       {SOCIAL_TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
                     </select>
                   </td>
                   <td className="px-2 py-2">
-                    <select value={p.owner_id ?? ''} onChange={e => patch(p.id, { owner_id: e.target.value || null })} className={cell}>
+                    <select value={p.owner_id ?? ''} onChange={e => patch(p.id, { owner_id: e.target.value || null })} className={`${cell} ${ink}`}>
                       <option value="">Unassigned</option>
                       {team.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                     </select>
@@ -259,7 +261,7 @@ export function SocialView({ project }: { project: Project }) {
                   <td className="px-2 py-2">
                     <div className="flex items-center gap-1">
                       <input defaultValue={p.post_url ?? ''} placeholder={p.status === 'posted' ? 'Paste the post link' : 'After posting'}
-                        onBlur={e => (e.target.value.trim() || null) !== p.post_url && patch(p.id, { post_url: e.target.value.trim() || null })} className={`${cell} ${p.post_url ? 'font-medium text-blue-600' : ''}`} />
+                        onBlur={e => (e.target.value.trim() || null) !== p.post_url && patch(p.id, { post_url: e.target.value.trim() || null })} className={`${cell} ${p.post_url ? link : ink}`} />
                       {p.post_url && <a href={p.post_url} target="_blank" rel="noreferrer" className="shrink-0 rounded p-1 text-blue-500 hover:text-blue-700" title="Open post"><ExternalLink size={14} /></a>}
                     </div>
                   </td>
