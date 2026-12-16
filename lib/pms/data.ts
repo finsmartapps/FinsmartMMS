@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/client'
-import type { Comment, Member, Notification, Project, Section, Task } from './types'
+import type { Comment, Member, Notification, Project, Section, SocialPost, Task } from './types'
 
 type Db = ReturnType<typeof createClient>
 
@@ -49,6 +49,7 @@ export async function fetchAssigned(db: Db, userId: string): Promise<Task[]> {
 export async function createProject(db: Db, p: Partial<Project>, userId: string): Promise<Project | null> {
   const { data } = await db.from('pms_projects').insert({ ...p, owner_id: userId, created_by: userId }).select().single()
   if (!data) return null
+  if (p.kind === 'social') return data as Project
   await db.from('pms_sections').insert([
     { project_id: data.id, name: 'To do', position: 1 },
     { project_id: data.id, name: 'Doing', position: 2 },
@@ -83,4 +84,9 @@ export function mentionedIds(text: string, team: Member[]): string[] {
 
 export function nextPosition(items: { position: number }[]): number {
   return items.length ? Math.max(...items.map(i => i.position)) + 1 : 1
+}
+
+export async function fetchSocialPosts(db: Db, projectId: string): Promise<SocialPost[]> {
+  const { data } = await db.from('pms_social_posts').select('*').eq('project_id', projectId).order('post_date').limit(2000)
+  return (data ?? []) as SocialPost[]
 }

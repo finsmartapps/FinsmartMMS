@@ -27,7 +27,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   useEffect(() => { setOpen(false) }, [pathname])
   return (
-    <div className="flex min-h-screen bg-[#EEF0F4] text-slate-800" style={{ fontFamily: "'Inter', -apple-system, 'Segoe UI', sans-serif" }}>
+    <div className="flex min-h-screen bg-[#EEF0F4] text-slate-800 [&_h1]:font-[family-name:var(--font-nunito)]" style={{ fontFamily: "var(--font-nunito-sans), 'Segoe UI', sans-serif", letterSpacing: 0 }}>
       <aside className={`fixed inset-y-0 left-0 z-40 w-64 transform bg-[#16161D] transition-transform md:static md:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
         <Sidebar />
       </aside>
@@ -62,15 +62,17 @@ function Sidebar() {
   const { projects, me, unread, refreshProjects } = usePms()
   const pathname = usePathname()
   const router = useRouter()
-  const [creating, setCreating] = useState(false)
-  const live = projects.filter(p => !p.is_archived)
+  const [creating, setCreating] = useState<null | 'project' | 'social'>(null)
+  const live = projects.filter(p => !p.is_archived && p.kind !== 'social')
+  const social = projects.filter(p => !p.is_archived && p.kind === 'social')
 
   return (
     <div className="flex h-full flex-col">
       <Link href="/pms" className="flex items-center gap-2.5 px-5 py-5">
-        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-red-600 to-orange-500 text-sm font-extrabold text-white shadow-sm shadow-red-500/30">F</span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/finsmart-mark.png" alt="Finsmart" className="h-9 w-auto" />
         <span className="leading-tight">
-          <span className="block text-[16px] font-semibold tracking-tight text-white">Finsmart</span>
+          <span className="block font-[family-name:var(--font-nunito)] text-[16px] font-semibold text-white">Finsmart</span>
           <span className="block text-[10px] font-bold uppercase tracking-[0.18em] text-orange-400">Projects</span>
         </span>
       </Link>
@@ -85,7 +87,7 @@ function Sidebar() {
 
       <div className="mt-5 flex items-center justify-between px-5">
         <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Projects</p>
-        <button onClick={() => setCreating(true)} className="rounded-md bg-white/10 p-1 text-white hover:bg-red-600" title="New project"><Plus size={15} /></button>
+        <button onClick={() => setCreating('project')} className="rounded-md bg-white/10 p-1 text-white hover:bg-red-600" title="New project"><Plus size={15} /></button>
       </div>
       <div className="mt-1 flex-1 space-y-0.5 overflow-y-auto px-3 pb-3">
         {live.map(p => {
@@ -102,6 +104,25 @@ function Sidebar() {
           )
         })}
         {live.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">No projects yet.</p>}
+
+        <div className="!mt-5 flex items-center justify-between px-2">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Social Media</p>
+          <button onClick={() => setCreating('social')} className="rounded-md bg-white/10 p-1 text-white hover:bg-red-600" title="New social media channel"><Plus size={15} /></button>
+        </div>
+        {social.map(p => {
+          const active = pathname === `/pms/projects/${p.id}`
+          return (
+            <Link
+              key={p.id}
+              href={`/pms/projects/${p.id}`}
+              className={`flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition-colors ${active ? 'bg-white/15 font-semibold text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`}
+            >
+              <span className="h-2.5 w-2.5 shrink-0 rounded-[4px]" style={{ background: p.color }} />
+              <span className="truncate">{p.name}</span>
+            </Link>
+          )
+        })}
+        {social.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">No channels yet. Add LinkedIn, Instagram, Facebook.</p>}
       </div>
 
       <div className="space-y-2 border-t border-white/10 p-3">
@@ -124,15 +145,16 @@ function Sidebar() {
 
       {creating && (
         <NewProject
-          onClose={() => setCreating(false)}
-          onCreated={async id => { await refreshProjects(); setCreating(false); router.push(`/pms/projects/${id}`) }}
+          kind={creating}
+          onClose={() => setCreating(null)}
+          onCreated={async id => { await refreshProjects(); setCreating(null); router.push(`/pms/projects/${id}`) }}
         />
       )}
     </div>
   )
 }
 
-function NewProject({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
+function NewProject({ kind, onClose, onCreated }: { kind: 'project' | 'social'; onClose: () => void; onCreated: (id: string) => void }) {
   const { me } = usePms()
   const db = useMemo(() => createClient(), [])
   const [name, setName] = useState('')
@@ -144,9 +166,9 @@ function NewProject({ onClose, onCreated }: { onClose: () => void; onCreated: (i
   const save = async () => {
     if (!name.trim()) return
     setSaving(true)
-    const p = await createProject(db, { name: name.trim(), description: description.trim() || null, color }, me.id)
+    const p = await createProject(db, { name: name.trim(), description: description.trim() || null, color, kind }, me.id)
     setSaving(false)
-    if (!p) { setErr('Could not create the project. Has the PMS database migration been run?'); return }
+    if (!p) { setErr('Could not create it. Has the PMS database migration been run?'); return }
     onCreated(p.id)
   }
 
@@ -154,11 +176,11 @@ function NewProject({ onClose, onCreated }: { onClose: () => void; onCreated: (i
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/30 p-4" onClick={onClose}>
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-900">New project</h2>
+          <h2 className="text-lg font-semibold text-slate-900">{kind === 'social' ? 'New social media channel' : 'New project'}</h2>
           <button onClick={onClose} className="text-slate-500 hover:text-slate-700"><X size={18} /></button>
         </div>
-        <label className="text-xs font-semibold text-slate-500">Project name</label>
-        <input autoFocus value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Enter' && save()} placeholder="e.g. Website relaunch"
+        <label className="text-xs font-semibold text-slate-500">{kind === 'social' ? 'Channel name' : 'Project name'}</label>
+        <input autoFocus value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Enter' && save()} placeholder={kind === 'social' ? 'e.g. Instagram' : 'e.g. Website relaunch'}
           className="mb-3 mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100" />
         <label className="text-xs font-semibold text-slate-500">Description (optional)</label>
         <textarea value={description} onChange={e => setDescription(e.target.value)} rows={2}
@@ -172,7 +194,7 @@ function NewProject({ onClose, onCreated }: { onClose: () => void; onCreated: (i
         {err && <p className="mb-3 text-xs text-red-600">{err}</p>}
         <button onClick={save} disabled={!name.trim() || saving}
           className="w-full rounded-lg bg-gradient-to-br from-red-600 to-orange-500 py-2.5 text-sm font-semibold text-white shadow-sm disabled:opacity-50">
-          {saving ? 'Creating…' : 'Create project'}
+          {saving ? 'Creating…' : kind === 'social' ? 'Create channel' : 'Create project'}
         </button>
       </div>
     </div>
@@ -279,7 +301,7 @@ function QuickAdd({ onClose }: { onClose: () => void }) {
           <label className="text-xs font-semibold text-slate-600">Project
             <select value={projectId} onChange={e => setProjectId(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm font-normal">
               <option value="">No project</option>
-              {projects.filter(p => !p.is_archived).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              {projects.filter(p => !p.is_archived && p.kind !== 'social').map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </label>
           <label className="text-xs font-semibold text-slate-600">Assignee

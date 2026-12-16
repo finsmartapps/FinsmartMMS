@@ -13,6 +13,7 @@ import { ListView } from '@/components/pms/views/ListView'
 import { BoardView } from '@/components/pms/views/BoardView'
 import { CalendarView } from '@/components/pms/views/CalendarView'
 import { TimelineView } from '@/components/pms/views/TimelineView'
+import { SocialView } from '@/components/pms/views/SocialView'
 import { OverviewView } from '@/components/pms/views/OverviewView'
 
 const TABS = [
@@ -59,7 +60,7 @@ export default function ProjectPage() {
             key={project.id}
             defaultValue={project.name}
             onBlur={async e => { const v = e.target.value.trim(); if (v && v !== project.name) { await db.from('pms_projects').update({ name: v }).eq('id', id); refreshProjects() } }}
-            className="min-w-0 flex-1 rounded-lg bg-transparent px-1 text-xl font-semibold tracking-tight text-slate-900 outline-none focus:bg-slate-100"
+            className="min-w-0 flex-1 rounded-lg bg-transparent px-1 font-[family-name:var(--font-nunito)] text-xl font-semibold tracking-tight text-slate-900 outline-none focus:bg-slate-100"
           />
           <Pill label={st.label} color={st.color} bg={st.bg} />
           <button
@@ -68,6 +69,7 @@ export default function ProjectPage() {
           ><Archive size={16} /></button>
         </div>
 
+        {project.kind === 'social' ? <div className="mt-3 border-b border-slate-300" /> : (
         <div className="mt-4 flex gap-1 overflow-x-auto border-b border-slate-300">
           {TABS.map(t => (
             <button
@@ -78,11 +80,11 @@ export default function ProjectPage() {
               <t.icon size={15} />{t.label}
             </button>
           ))}
-        </div>
+        </div>)}
       </div>
 
       <div className="pt-4">
-        {!loaded ? <p className="px-8 text-sm text-slate-500">Loading…</p> : (
+        {project.kind === 'social' ? <SocialView project={project} /> : !loaded ? <p className="px-8 text-sm text-slate-500">Loading…</p> : (
           <>
             {tab === 'list' && <div className="mx-4 rounded-xl border border-slate-200 bg-white pb-4 pt-1 shadow-sm md:mx-8"><ListView {...common} /></div>}
             {tab === 'board' && <BoardView {...common} />}
