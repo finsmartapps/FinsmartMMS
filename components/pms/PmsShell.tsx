@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { BarChart3, Bell, CheckCircle2, Home, LayoutGrid, LogOut, Menu, Plus, Search, Users, X, ArrowLeft } from 'lucide-react'
+import { BarChart3, Bell, CheckCircle2, Home, LayoutGrid, LogOut, Menu, Plus, Search, Users, X, ArrowLeft, ChevronDown, ChevronRight } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { createProject, createTask, nextPosition } from '@/lib/pms/data'
 import { PROJECT_COLORS } from '@/lib/pms/types'
@@ -47,7 +47,7 @@ function NavLink({ href, icon, label, badge }: { href: string; icon: React.React
   return (
     <Link
       href={href}
-      className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+      className={`flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
         active ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow-md shadow-red-900/30' : 'text-slate-300 hover:bg-white/10 hover:text-white'
       }`}
     >
@@ -65,10 +65,13 @@ function Sidebar() {
   const [creating, setCreating] = useState<null | 'project' | 'social'>(null)
   const live = projects.filter(p => !p.is_archived && p.kind !== 'social')
   const social = projects.filter(p => !p.is_archived && p.kind === 'social')
+  const [shut, setShut] = useState<{ projects?: boolean; social?: boolean }>({})
+  useEffect(() => { try { setShut(JSON.parse(localStorage.getItem('pms-nav-shut') ?? '{}')) } catch { /* ignore */ } }, [])
+  const toggleGroup = (k: 'projects' | 'social') => setShut(prev => { const n = { ...prev, [k]: !prev[k] }; try { localStorage.setItem('pms-nav-shut', JSON.stringify(n)) } catch { /* ignore */ } return n })
 
   return (
     <div className="flex h-full flex-col">
-      <Link href="/pms" className="flex items-center gap-2.5 px-5 py-5">
+      <Link href="/pms" className="flex items-center gap-2.5 px-5 py-3.5">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/finsmart-mark.png" alt="Finsmart" className="h-9 w-auto" />
         <span className="leading-tight">
@@ -85,47 +88,55 @@ function Sidebar() {
         <NavLink href="/pms/workload" icon={<Users size={17} />} label="Workload" />
       </nav>
 
-      <div className="mt-5 flex items-center justify-between px-5">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Projects</p>
-        <button onClick={() => setCreating('project')} className="rounded-md bg-white/10 p-1 text-white hover:bg-red-600" title="New project"><Plus size={15} /></button>
-      </div>
-      <div className="mt-1 flex-1 space-y-0.5 overflow-y-auto px-3 pb-3">
-        {live.map(p => {
-          const active = pathname === `/pms/projects/${p.id}`
-          return (
-            <Link
-              key={p.id}
-              href={`/pms/projects/${p.id}`}
-              className={`flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition-colors ${active ? 'bg-white/15 font-semibold text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`}
-            >
-              <span className="h-2.5 w-2.5 shrink-0 rounded-[4px]" style={{ background: p.color }} />
-              <span className="truncate">{p.name}</span>
-            </Link>
-          )
-        })}
-        {live.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">No projects yet.</p>}
-
-        <div className="!mt-5 flex items-center justify-between px-2">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Social Media</p>
-          <button onClick={() => setCreating('social')} className="rounded-md bg-white/10 p-1 text-white hover:bg-red-600" title="New social media channel"><Plus size={15} /></button>
+      <div className="mt-3 min-h-0 flex-1 overflow-y-auto px-3 pb-2">
+        <div className="flex items-center justify-between px-2">
+          <button onClick={() => toggleGroup('projects')} className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 hover:text-white">
+            {shut.projects ? <ChevronRight size={13} /> : <ChevronDown size={13} />}Projects <span className="font-semibold text-slate-500">{live.length}</span>
+          </button>
+          <button onClick={() => setCreating('project')} className="rounded-md bg-white/10 p-1 text-white hover:bg-red-600" title="New project"><Plus size={14} /></button>
         </div>
-        {social.map(p => {
+        <div className="mt-1 space-y-0.5">
+        {!shut.projects && live.map(p => {
           const active = pathname === `/pms/projects/${p.id}`
           return (
             <Link
               key={p.id}
               href={`/pms/projects/${p.id}`}
-              className={`flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition-colors ${active ? 'bg-white/15 font-semibold text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`}
+              className={`flex items-center gap-2.5 rounded-lg px-3 py-1 text-sm transition-colors ${active ? 'bg-white/15 font-semibold text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`}
             >
               <span className="h-2.5 w-2.5 shrink-0 rounded-[4px]" style={{ background: p.color }} />
               <span className="truncate">{p.name}</span>
             </Link>
           )
         })}
-        {social.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">No channels yet. Add LinkedIn, Instagram, Facebook.</p>}
+        {!shut.projects && live.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">No projects yet.</p>}
+        </div>
+
+        <div className="mt-3 flex items-center justify-between px-2">
+          <button onClick={() => toggleGroup('social')} className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 hover:text-white">
+            {shut.social ? <ChevronRight size={13} /> : <ChevronDown size={13} />}Social Media <span className="font-semibold text-slate-500">{social.length}</span>
+          </button>
+          <button onClick={() => setCreating('social')} className="rounded-md bg-white/10 p-1 text-white hover:bg-red-600" title="New social media channel"><Plus size={14} /></button>
+        </div>
+        <div className="mt-1 space-y-0.5">
+        {!shut.social && social.map(p => {
+          const active = pathname === `/pms/projects/${p.id}`
+          return (
+            <Link
+              key={p.id}
+              href={`/pms/projects/${p.id}`}
+              className={`flex items-center gap-2.5 rounded-lg px-3 py-1 text-sm transition-colors ${active ? 'bg-white/15 font-semibold text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`}
+            >
+              <span className="h-2.5 w-2.5 shrink-0 rounded-[4px]" style={{ background: p.color }} />
+              <span className="truncate">{p.name}</span>
+            </Link>
+          )
+        })}
+        {!shut.social && social.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">No channels yet. Add LinkedIn, Instagram, Facebook.</p>}
+        </div>
       </div>
 
-      <div className="space-y-2 border-t border-white/10 p-3">
+      <div className="space-y-0.5 border-t border-white/10 p-2">
         {me.hasMms && (
           <Link href="/" className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10">
             <ArrowLeft size={14} /> Back to FinsmartHQ
@@ -137,7 +148,7 @@ function Sidebar() {
         >
           <LogOut size={14} /> Log out
         </button>
-        <div className="flex items-center gap-2.5 px-3 py-1">
+        <div className="flex items-center gap-2.5 px-3 py-1.5">
           <Avatar m={{ id: me.id, name: me.name, email: '' }} size={26} />
           <span className="truncate text-xs font-semibold text-white">{me.name}</span>
         </div>
