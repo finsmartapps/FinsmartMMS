@@ -136,7 +136,7 @@ function InstagramCard({ post, src, onBroken }: { post: SocialPost; src: string 
           <a href={post.image_url} target="_blank" rel="noreferrer" className="font-semibold text-[#0095F6]">Open the link</a>
         </div>
       ) : (
-        <div className="flex aspect-square items-center justify-center bg-[#FAFAFA] text-xs text-[#737373]">No image link yet.</div>
+        <div className="flex h-40 items-center justify-center bg-[#FAFAFA] text-xs text-[#737373]">No image link yet.</div>
       )}
       <div className="flex items-center gap-4 px-3 pt-3 text-[#262626]">
         <Heart size={24} /><MessageCircle size={24} /><Send size={24} />
