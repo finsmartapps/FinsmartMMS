@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { addDays, format, parseISO, differenceInCalendarDays } from 'date-fns'
-import { Check, CalendarPlus, Globe, MessageCircle, MoreHorizontal, Share2, ThumbsUp, ChevronLeft, ChevronRight, Eye, ExternalLink, Loader2, Plus, Trash2, X } from 'lucide-react'
+import { Bookmark, Check, CalendarPlus, Globe, Heart, MessageCircle, MoreHorizontal, Repeat2, Send, Share2, ThumbsUp, ChevronLeft, ChevronRight, Eye, ExternalLink, Loader2, Plus, Trash2, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { fetchSocialPosts } from '@/lib/pms/data'
 import { SOCIAL_STATUS, SOCIAL_TYPES } from '@/lib/pms/types'
@@ -67,6 +67,92 @@ function FacebookCard({ post, src, onBroken }: { post: SocialPost; src: string |
   )
 }
 
+function LinkedInCard({ post, src, onBroken }: { post: SocialPost; src: string | null; onBroken: () => void }) {
+  const [more, setMore] = useState(false)
+  const long = post.caption.length > 210
+  const text = long && !more ? post.caption.slice(0, 210).trimEnd() + '… ' : post.caption
+  const stamp = format(parseISO(post.post_date), 'd MMM yyyy') + (post.status === 'posted' ? '' : ' (planned)')
+  return (
+    <div className="overflow-hidden rounded-lg bg-white font-[system-ui,-apple-system,Segoe_UI,Roboto,sans-serif] shadow-sm ring-1 ring-black/10">
+      <div className="flex items-start gap-2.5 px-4 pt-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/finsmart-mark.png" alt="" className="h-12 w-12 bg-white p-1 ring-1 ring-slate-200" />
+        <div className="min-w-0 flex-1 leading-snug">
+          <p className="text-[14px] font-semibold text-black/90">Finsmart Accounting</p>
+          <p className="text-[12px] text-black/60">Outsource Accounting Partner</p>
+          <p className="flex items-center gap-1 text-[12px] text-black/60">{stamp} · <Globe size={11} /></p>
+        </div>
+        <MoreHorizontal size={20} className="mt-1 text-black/60" />
+      </div>
+      <p className="whitespace-pre-wrap px-4 pb-3 pt-2 text-[14px] leading-[1.45] text-black/90">
+        {post.caption ? text : <span className="text-black/50">No caption yet.</span>}
+        {long && !more && <button onClick={() => setMore(true)} className="text-black/60 hover:text-[#0A66C2] hover:underline">see more</button>}
+      </p>
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="Post image" onError={onBroken} className="max-h-[420px] w-full bg-[#F4F2EE] object-contain" />
+      ) : post.image_url ? (
+        <div className="flex h-40 flex-col items-center justify-center gap-1 bg-[#F4F2EE] px-4 text-center text-xs text-black/60">
+          Image could not load. In Google Drive, set the file to "Anyone with the link can view".
+          <a href={post.image_url} target="_blank" rel="noreferrer" className="font-semibold text-[#0A66C2]">Open the link</a>
+        </div>
+      ) : (
+        <div className="flex h-32 items-center justify-center bg-[#F4F2EE] text-xs text-black/60">No image link yet.</div>
+      )}
+      <div className="flex items-center justify-between px-4 py-2 text-[12px] text-black/60">
+        <span className="flex items-center gap-1.5"><span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#378FE9] text-white"><ThumbsUp size={9} fill="white" /></span>0</span>
+        <span>0 comments · 0 reposts</span>
+      </div>
+      <div className="mx-3 grid grid-cols-4 border-t border-black/10 py-1 text-[13px] font-semibold text-black/60">
+        <span className="flex items-center justify-center gap-1.5 rounded py-2.5 hover:bg-black/5"><ThumbsUp size={17} />Like</span>
+        <span className="flex items-center justify-center gap-1.5 rounded py-2.5 hover:bg-black/5"><MessageCircle size={17} />Comment</span>
+        <span className="flex items-center justify-center gap-1.5 rounded py-2.5 hover:bg-black/5"><Repeat2 size={17} />Repost</span>
+        <span className="flex items-center justify-center gap-1.5 rounded py-2.5 hover:bg-black/5"><Send size={17} />Send</span>
+      </div>
+    </div>
+  )
+}
+
+function InstagramCard({ post, src, onBroken }: { post: SocialPost; src: string | null; onBroken: () => void }) {
+  const [more, setMore] = useState(false)
+  const long = post.caption.length > 125
+  const text = long && !more ? post.caption.slice(0, 125).trimEnd() + '… ' : post.caption
+  return (
+    <div className="overflow-hidden rounded-lg bg-white font-[system-ui,-apple-system,Segoe_UI,Roboto,sans-serif] shadow-sm ring-1 ring-black/10">
+      <div className="flex items-center gap-2.5 px-3 py-2.5">
+        <span className="rounded-full bg-gradient-to-tr from-[#FEDA75] via-[#D62976] to-[#4F5BD5] p-[2px]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/finsmart-mark.png" alt="" className="h-8 w-8 rounded-full bg-white p-1 ring-2 ring-white" />
+        </span>
+        <p className="flex-1 text-[14px] font-semibold text-[#262626]">finsmartaccounting</p>
+        <MoreHorizontal size={20} className="text-[#262626]" />
+      </div>
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="Post image" onError={onBroken} className="aspect-square w-full bg-[#FAFAFA] object-cover" />
+      ) : post.image_url ? (
+        <div className="flex aspect-square flex-col items-center justify-center gap-1 bg-[#FAFAFA] px-6 text-center text-xs text-[#737373]">
+          Image could not load. In Google Drive, set the file to "Anyone with the link can view".
+          <a href={post.image_url} target="_blank" rel="noreferrer" className="font-semibold text-[#0095F6]">Open the link</a>
+        </div>
+      ) : (
+        <div className="flex aspect-square items-center justify-center bg-[#FAFAFA] text-xs text-[#737373]">No image link yet.</div>
+      )}
+      <div className="flex items-center gap-4 px-3 pt-3 text-[#262626]">
+        <Heart size={24} /><MessageCircle size={24} /><Send size={24} />
+        <Bookmark size={24} className="ml-auto" />
+      </div>
+      <p className="px-3 pt-2 text-[14px] font-semibold text-[#262626]">0 likes</p>
+      <p className="whitespace-pre-wrap px-3 pt-1 text-[14px] leading-[1.35] text-[#262626]">
+        <span className="font-semibold">finsmartaccounting</span>{' '}
+        {post.caption ? text : <span className="text-[#737373]">No caption yet.</span>}
+        {long && !more && <button onClick={() => setMore(true)} className="text-[#737373]">more</button>}
+      </p>
+      <p className="px-3 pb-3 pt-2 text-[10px] uppercase tracking-wide text-[#737373]">{format(parseISO(post.post_date), 'd MMMM yyyy')}{post.status === 'posted' ? '' : ' (planned)'}</p>
+    </div>
+  )
+}
+
 function PreviewModal({ posts, index, setIndex, project, onClose }: { posts: SocialPost[]; index: number; setIndex: (i: number) => void; project: Project; onClose: () => void }) {
   const p = posts[index]
   const { member } = usePms()
@@ -83,7 +169,10 @@ function PreviewModal({ posts, index, setIndex, project, onClose }: { posts: Soc
   if (!p) return null
   const src = imageSrc(p.image_url)
   const st = SOCIAL_STATUS[p.status]
-  const isFb = /facebook/i.test(project.name)
+  const platform = /facebook/i.test(project.name) ? 'facebook' : /linkedin/i.test(project.name) ? 'linkedin' : /instagram/i.test(project.name) ? 'instagram' : null
+  const isFb = platform !== null
+  const bg = platform === 'linkedin' ? 'bg-[#F4F2EE]' : platform === 'instagram' ? 'bg-[#FAFAFA]' : 'bg-[#F0F2F5]'
+  const label = platform === 'facebook' ? 'Facebook' : platform === 'linkedin' ? 'LinkedIn' : 'Instagram'
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 p-4" onClick={onClose}>
       <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" onClick={e => e.stopPropagation()}>
@@ -99,9 +188,12 @@ function PreviewModal({ posts, index, setIndex, project, onClose }: { posts: Soc
           </div>
         </div>
         {isFb ? (
-          <div className="overflow-y-auto bg-[#F0F2F5] p-3">
-            <FacebookCard post={p} src={src && !broken ? src : null} onBroken={() => setBroken(true)} />
-            <p className="mt-2 text-center text-[11px] text-slate-500">Facebook-style preview · {p.caption.length} characters</p>
+          <div className={`overflow-y-auto p-3 ${bg}`}>
+            {(() => {
+              const Card = platform === 'linkedin' ? LinkedInCard : platform === 'instagram' ? InstagramCard : FacebookCard
+              return <Card post={p} src={src && !broken ? src : null} onBroken={() => setBroken(true)} />
+            })()}
+            <p className="mt-2 text-center text-[11px] text-slate-500">{label}-style preview · {p.caption.length} characters</p>
           </div>
         ) : (
         <div className="overflow-y-auto">
