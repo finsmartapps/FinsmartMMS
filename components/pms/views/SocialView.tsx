@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { addDays, format, parseISO, differenceInCalendarDays } from 'date-fns'
-import { Check, CalendarPlus, ChevronLeft, ChevronRight, Eye, ExternalLink, Loader2, Plus, Trash2, X } from 'lucide-react'
+import { Check, CalendarPlus, Globe, MessageCircle, MoreHorizontal, Share2, ThumbsUp, ChevronLeft, ChevronRight, Eye, ExternalLink, Loader2, Plus, Trash2, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { fetchSocialPosts } from '@/lib/pms/data'
 import { SOCIAL_STATUS, SOCIAL_TYPES } from '@/lib/pms/types'
@@ -22,6 +22,50 @@ function imageSrc(url: string | null): string | null {
   return /^https?:\/\//.test(url) ? url : null
 }
 
+function FacebookCard({ post, src, onBroken }: { post: SocialPost; src: string | null; onBroken: () => void }) {
+  const [more, setMore] = useState(false)
+  const long = post.caption.length > 260
+  const text = long && !more ? post.caption.slice(0, 260).trimEnd() + '… ' : post.caption
+  const stamp = post.status === 'posted' ? format(parseISO(post.post_date), 'd MMM yyyy') : format(parseISO(post.post_date), 'd MMM yyyy') + ' (planned)'
+  return (
+    <div className="overflow-hidden rounded-lg bg-white font-[Segoe_UI,Helvetica,Arial,sans-serif] shadow-sm ring-1 ring-black/5">
+      <div className="flex items-start gap-2.5 px-4 pt-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/finsmart-mark.png" alt="" className="h-10 w-10 rounded-full bg-white p-1.5 ring-1 ring-slate-200" />
+        <div className="min-w-0 flex-1 leading-tight">
+          <p className="text-[15px] font-semibold text-[#050505]">Finsmart Accounting</p>
+          <p className="flex items-center gap-1 text-[13px] text-[#65676B]">{stamp} · <Globe size={12} /></p>
+        </div>
+        <MoreHorizontal size={20} className="mt-1 text-[#65676B]" />
+      </div>
+      <p className="whitespace-pre-wrap px-4 pb-3 pt-2.5 text-[15px] leading-[1.35] text-[#050505]">
+        {post.caption ? text : <span className="text-[#65676B]">No caption yet.</span>}
+        {long && !more && <button onClick={() => setMore(true)} className="font-semibold text-[#65676B] hover:underline">See more</button>}
+      </p>
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="Post image" onError={onBroken} className="max-h-[420px] w-full bg-[#F0F2F5] object-contain" />
+      ) : post.image_url ? (
+        <div className="flex h-40 flex-col items-center justify-center gap-1 bg-[#F0F2F5] px-4 text-center text-xs text-[#65676B]">
+          Image could not load. In Google Drive, set the file to "Anyone with the link can view".
+          <a href={post.image_url} target="_blank" rel="noreferrer" className="font-semibold text-[#1877F2]">Open the link</a>
+        </div>
+      ) : (
+        <div className="flex h-32 items-center justify-center bg-[#F0F2F5] text-xs text-[#65676B]">No image link yet.</div>
+      )}
+      <div className="flex items-center justify-between px-4 py-2.5 text-[13px] text-[#65676B]">
+        <span className="flex items-center gap-1.5"><span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#1877F2] text-white"><ThumbsUp size={10} fill="white" /></span>0</span>
+        <span>0 comments · 0 shares</span>
+      </div>
+      <div className="mx-4 grid grid-cols-3 border-t border-[#CED0D4] py-1 text-[14px] font-semibold text-[#65676B]">
+        <span className="flex items-center justify-center gap-2 rounded-md py-2 hover:bg-[#F0F2F5]"><ThumbsUp size={17} />Like</span>
+        <span className="flex items-center justify-center gap-2 rounded-md py-2 hover:bg-[#F0F2F5]"><MessageCircle size={17} />Comment</span>
+        <span className="flex items-center justify-center gap-2 rounded-md py-2 hover:bg-[#F0F2F5]"><Share2 size={17} />Share</span>
+      </div>
+    </div>
+  )
+}
+
 function PreviewModal({ posts, index, setIndex, project, onClose }: { posts: SocialPost[]; index: number; setIndex: (i: number) => void; project: Project; onClose: () => void }) {
   const p = posts[index]
   const { member } = usePms()
@@ -38,9 +82,10 @@ function PreviewModal({ posts, index, setIndex, project, onClose }: { posts: Soc
   if (!p) return null
   const src = imageSrc(p.image_url)
   const st = SOCIAL_STATUS[p.status]
+  const isFb = /facebook/i.test(project.name)
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 p-4" onClick={onClose}>
-      <div className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" onClick={e => e.stopPropagation()}>
+      <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
           <div className="flex items-center gap-1">
             <button disabled={index === 0} onClick={() => setIndex(index - 1)} className="rounded p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30"><ChevronLeft size={18} /></button>
@@ -52,6 +97,12 @@ function PreviewModal({ posts, index, setIndex, project, onClose }: { posts: Soc
             <button onClick={onClose} className="text-slate-500 hover:text-slate-800"><X size={18} /></button>
           </div>
         </div>
+        {isFb ? (
+          <div className="overflow-y-auto bg-[#F0F2F5] p-3">
+            <FacebookCard post={p} src={src && !broken ? src : null} onBroken={() => setBroken(true)} />
+            <p className="mt-2 text-center text-[11px] text-slate-500">Facebook-style preview · {p.caption.length} characters</p>
+          </div>
+        ) : (
         <div className="overflow-y-auto">
           <div className="flex items-center gap-2.5 px-4 pt-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -73,6 +124,7 @@ function PreviewModal({ posts, index, setIndex, project, onClose }: { posts: Soc
           )}
           <p className="px-4 pb-3 text-right text-[11px] text-slate-400">{p.caption.length} characters</p>
         </div>
+        )}
       </div>
     </div>
   )
