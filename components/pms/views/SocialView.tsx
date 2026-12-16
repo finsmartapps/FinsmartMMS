@@ -388,17 +388,17 @@ export function SocialView({ project }: { project: Project }) {
       </div>
 
       <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full min-w-[1300px] table-fixed text-left">
+        <table className="w-full min-w-[1450px] table-fixed text-left">
           <thead>
             <tr className="bg-slate-100 text-xs font-bold uppercase tracking-wide text-slate-600">
-              <th className="w-[150px] px-3 py-2.5">Date</th>
-              <th className="px-3 py-2.5">SM Caption</th>
-              <th className="w-[230px] px-3 py-2.5">Image URL (Google Drive link)</th>
-              <th className="w-[160px] px-3 py-2.5">Status</th>
-              <th className="w-[110px] px-3 py-2.5">Type</th>
-              <th className="w-[130px] px-3 py-2.5">Owner</th>
-              <th className="w-[190px] px-3 py-2.5">Collaborators</th>
-              <th className="w-[190px] px-3 py-2.5">Live post link</th>
+              <th className="w-[136px] px-3 py-2.5">Date</th>
+              <th className="min-w-[400px] px-3 py-2.5">SM Caption</th>
+              <th className="w-[190px] px-3 py-2.5">Image URL (Google Drive link)</th>
+              <th className="w-[140px] px-3 py-2.5">Status</th>
+              <th className="w-[96px] px-3 py-2.5">Type</th>
+              <th className="w-[120px] px-3 py-2.5">Owner</th>
+              <th className="w-[150px] px-3 py-2.5">Collaborators</th>
+              <th className="w-[150px] px-3 py-2.5">Live post link</th>
               <th className="w-[72px] px-1 py-2.5" />
             </tr>
           </thead>
@@ -417,7 +417,7 @@ export function SocialView({ project }: { project: Project }) {
                     </p>
                   </td>
                   <td className="relative px-2 py-2">{ind(p.id, 'caption')}
-                    <textarea defaultValue={p.caption} rows={3} placeholder="Write the caption…"
+                    <textarea defaultValue={p.caption} rows={4} placeholder="Write the caption…"
                       onBlur={e => e.target.value !== p.caption && patch(p.id, { caption: e.target.value })}
                       className={`${cell} ${ink} resize-y leading-snug`} />
                   </td>
