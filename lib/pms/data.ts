@@ -100,8 +100,12 @@ export async function notify(db: Db, n: Pick<Notification, 'user_id' | 'actor_id
 
 export function mentionedIds(text: string, team: Member[]): string[] {
   const out: string[] = []
+  const low = text.toLowerCase()
   for (const m of team) {
-    if (text.toLowerCase().includes('@' + m.name.toLowerCase())) out.push(m.id)
+    const first = m.name.trim().split(/\s+/)[0].toLowerCase()
+    const firstUnique = team.filter(x => x.name.trim().split(/\s+/)[0].toLowerCase() === first).length === 1
+    // full name (@Riddhi Chaudhri) or a first name that is unique in the team (@Riddhi)
+    if (low.includes('@' + m.name.toLowerCase()) || (firstUnique && new RegExp('@' + first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w])').test(low))) out.push(m.id)
   }
   return out
 }

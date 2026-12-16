@@ -25,6 +25,7 @@ export function TaskPanel() {
   const [desc, setDesc] = useState('')
   const [newSub, setNewSub] = useState('')
   const [newComment, setNewComment] = useState('')
+  const [mentionIdx, setMentionIdx] = useState(0)
   const [loading, setLoading] = useState(false)
   const boxRef = useRef<HTMLDivElement>(null)
 
@@ -127,6 +128,14 @@ export function TaskPanel() {
     await db.from('pms_tasks').delete().eq('id', task.id)
     bump()
     closeTask()
+  }
+
+  // @ autocomplete in the comment box
+  const mq = /(^|\s)@([\w.]*)$/.exec(newComment)
+  const mentionList = mq ? team.filter(m => !mq[2] || m.name.toLowerCase().split(/\s+/).some(w => w.startsWith(mq[2].toLowerCase()))).slice(0, 6) : []
+  const pickMention = (m: { name: string }) => {
+    setNewComment(newComment.replace(/(^|\s)@([\w.]*)$/, (_x, lead) => `${lead}@${m.name} `))
+    setMentionIdx(0)
   }
 
   const project = projects.find(p => p.id === task?.project_id)
@@ -370,12 +379,30 @@ export function TaskPanel() {
 
         {task && (
           <div className="border-t border-slate-200 bg-white p-4">
-            <div className="flex items-end gap-3">
+            <div className="relative flex items-end gap-3">
+              {mentionList.length > 0 && (
+                <div className="absolute bottom-full left-11 right-16 z-10 mb-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+                  {mentionList.map((m, i) => (
+                    <button key={m.id} onMouseDown={e => { e.preventDefault(); pickMention(m) }}
+                      className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm ${i === mentionIdx % mentionList.length ? 'bg-red-50 text-red-700' : 'text-slate-800 hover:bg-slate-50'}`}>
+                      <Avatar m={m} size={24} /><span className="font-semibold">{m.name}</span><span className="text-xs text-slate-400">{m.email}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
               <Avatar m={{ id: me.id, name: me.name, email: '' }} size={32} />
               <textarea
                 value={newComment}
-                onChange={e => setNewComment(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addComment() } }}
+                onChange={e => { setNewComment(e.target.value); setMentionIdx(0) }}
+                onKeyDown={e => {
+                  if (mentionList.length) {
+                    if (e.key === 'ArrowDown') { e.preventDefault(); setMentionIdx(i => i + 1); return }
+                    if (e.key === 'ArrowUp') { e.preventDefault(); setMentionIdx(i => i + mentionList.length - 1); return }
+                    if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pickMention(mentionList[mentionIdx % mentionList.length]); return }
+                    if (e.key === 'Escape') { e.stopPropagation(); setNewComment(newComment.replace(/@[\w.]*$/, '')); return }
+                  }
+                  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addComment() }
+                }}
                 rows={1}
                 placeholder="Write a comment…  (@Name to mention)"
                 className="max-h-28 min-h-11 flex-1 resize-none rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none placeholder:text-slate-500 focus:border-red-400 focus:ring-4 focus:ring-red-100"
@@ -393,9 +420,10 @@ export function TaskPanel() {
 
 function renderMentions(body: string, names: string[]) {
   if (!names.length) return body
-  const esc = names.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
+  const esc = [...names, ...names.map(n => n.trim().split(/\s+/)[0])].sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
   const parts = body.split(new RegExp(`(@(?:${esc}))`, 'gi'))
-  return parts.map((p, i) => p.startsWith('@') && names.some(n => '@' + n.toLowerCase() === p.toLowerCase())
+  const all = [...names, ...names.map(n => n.trim().split(/\s+/)[0])]
+  return parts.map((p, i) => p.startsWith('@') && all.some(n => '@' + n.toLowerCase() === p.toLowerCase())
     ? <span key={i} className="rounded bg-red-50 px-1 font-medium text-red-700">{p}</span>
     : <span key={i}>{p}</span>)
 }
