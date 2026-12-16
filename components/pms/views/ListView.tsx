@@ -22,11 +22,15 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
     return s.length ? `${s.filter(x => x.completed).length}/${s.length}` : null
   }
 
-  const groups: { id: string | null; name: string; items: Task[] }[] = [
-    ...sections.map(s => ({ id: s.id as string | null, name: s.name, items: tops.filter(t => t.section_id === s.id) })),
+  // Completed tasks leave their section and show in a "Completed" group at the bottom; un-ticking sends them back.
+  const open_ = tops.filter(t => !t.completed)
+  const doneTasks = tops.filter(t => t.completed).sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''))
+  const groups: { id: string | null; name: string; items: Task[]; done?: boolean }[] = [
+    ...sections.map(s => ({ id: s.id as string | null, name: s.name, items: open_.filter(t => t.section_id === s.id) })),
   ]
-  const loose = tops.filter(t => !t.section_id || !sections.some(s => s.id === t.section_id))
+  const loose = open_.filter(t => !t.section_id || !sections.some(s => s.id === t.section_id))
   if (loose.length) groups.unshift({ id: null, name: 'No section', items: loose })
+  groups.push({ id: 'completed', name: 'Completed', items: doneTasks, done: true })
 
   const add = async (sectionId: string | null, items: Task[]) => {
     const key = sectionId ?? 'none'
@@ -62,7 +66,7 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
               <button onClick={() => setCollapsed({ ...collapsed, [key]: open })} className="rounded p-1 text-slate-500 hover:bg-slate-100">
                 {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
               </button>
-              {g.id ? (
+              {g.id && !g.done ? (
                 <input
                   defaultValue={g.name}
                   onBlur={async e => { const v = e.target.value.trim(); if (v && v !== g.name) { await db.from('pms_sections').update({ name: v }).eq('id', g.id!); reload() } }}
@@ -70,7 +74,7 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
                 />
               ) : <span className="px-1 text-base font-extrabold text-slate-900">{g.name}</span>}
               <span className="text-xs text-slate-500">{g.items.length}</span>
-              {g.id && (
+              {g.id && !g.done && (
                 <button
                   onClick={async () => { if (confirm(`Delete section "${g.name}"? Its tasks stay in the project.`)) { await db.from('pms_sections').delete().eq('id', g.id!); reload() } }}
                   className="ml-1 hidden text-[11px] text-slate-400 hover:text-red-500 group-hover:inline"
@@ -104,6 +108,7 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
                     </div>
                   )
                 })}
+                {g.done ? (g.items.length === 0 && <p className="px-2 py-2 text-sm text-slate-400">Tasks you tick off appear here.</p>) : (
                 <div className="flex items-center gap-2.5 px-2 py-2">
                   <Plus size={16} className="text-red-500" />
                   <input
@@ -113,7 +118,7 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
                     placeholder="Add task…"
                     className="w-full bg-transparent text-sm font-medium outline-none placeholder:font-semibold placeholder:text-red-500/80"
                   />
-                </div>
+                </div>)}
               </div>
             )}
           </div>
