@@ -70,9 +70,9 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
                 <input
                   defaultValue={g.name}
                   onBlur={async e => { const v = e.target.value.trim(); if (v && v !== g.name) { await db.from('pms_sections').update({ name: v }).eq('id', g.id!); reload() } }}
-                  className="rounded bg-transparent px-1 text-base font-extrabold text-slate-900 outline-none focus:bg-slate-100"
+                  className="rounded bg-transparent px-1 text-base font-semibold text-slate-900 outline-none focus:bg-slate-100"
                 />
-              ) : <span className="px-1 text-base font-extrabold text-slate-900">{g.name}</span>}
+              ) : <span className="px-1 text-base font-semibold text-slate-900">{g.name}</span>}
               <span className="text-xs text-slate-500">{g.items.length}</span>
               {g.id && !g.done && (
                 <button

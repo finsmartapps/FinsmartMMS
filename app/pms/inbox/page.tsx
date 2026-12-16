@@ -31,7 +31,7 @@ export default function InboxPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 md:px-8">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Inbox</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Inbox</h1>
         {items.some(n => !n.is_read) && <button onClick={markAll} className="text-sm font-semibold text-red-600 hover:underline">Mark all as read</button>}
       </div>
       <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white">

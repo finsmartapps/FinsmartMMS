@@ -155,7 +155,7 @@ export function TaskPanel() {
                 onChange={e => setTitle(e.target.value)}
                 onBlur={() => title.trim() && title !== task.title && patch({ title: title.trim() })}
                 rows={2}
-                className={`w-full resize-none rounded-lg border-0 bg-transparent text-[26px] font-extrabold leading-tight tracking-tight outline-none placeholder:text-slate-400 focus:bg-slate-50 ${task.completed ? 'text-slate-500 line-through' : 'text-slate-900'}`}
+                className={`w-full resize-none rounded-lg border-0 bg-transparent text-[26px] font-semibold leading-tight tracking-tight outline-none placeholder:text-slate-400 focus:bg-slate-50 ${task.completed ? 'text-slate-500 line-through' : 'text-slate-900'}`}
                 placeholder="Task name"
               />
             </div>

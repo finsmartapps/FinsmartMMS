@@ -12,7 +12,7 @@ export function Stat({ label, value, tone }: { label: string; value: string | nu
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
       <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{label}</p>
-      <p className={`mt-1 text-2xl font-extrabold ${tone ?? 'text-slate-900'}`}>{value}</p>
+      <p className={`mt-1 text-2xl font-semibold ${tone ?? 'text-slate-900'}`}>{value}</p>
     </div>
   )
 }

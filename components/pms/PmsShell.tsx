@@ -70,7 +70,7 @@ function Sidebar() {
       <Link href="/pms" className="flex items-center gap-2.5 px-5 py-5">
         <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-red-600 to-orange-500 text-sm font-extrabold text-white shadow-sm shadow-red-500/30">F</span>
         <span className="leading-tight">
-          <span className="block text-[16px] font-extrabold tracking-tight text-white">Finsmart</span>
+          <span className="block text-[16px] font-semibold tracking-tight text-white">Finsmart</span>
           <span className="block text-[10px] font-bold uppercase tracking-[0.18em] text-orange-400">Projects</span>
         </span>
       </Link>

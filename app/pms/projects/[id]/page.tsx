@@ -59,7 +59,7 @@ export default function ProjectPage() {
             key={project.id}
             defaultValue={project.name}
             onBlur={async e => { const v = e.target.value.trim(); if (v && v !== project.name) { await db.from('pms_projects').update({ name: v }).eq('id', id); refreshProjects() } }}
-            className="min-w-0 flex-1 rounded-lg bg-transparent px-1 text-3xl font-extrabold tracking-tight text-slate-900 outline-none focus:bg-slate-100"
+            className="min-w-0 flex-1 rounded-lg bg-transparent px-1 text-3xl font-semibold tracking-tight text-slate-900 outline-none focus:bg-slate-100"
           />
           <Pill label={st.label} color={st.color} bg={st.bg} />
           <button
@@ -73,7 +73,7 @@ export default function ProjectPage() {
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`flex shrink-0 items-center gap-1.5 border-b-[3px] px-4 py-3 text-[15px] font-bold transition-colors ${tab === t.id ? 'border-red-600 text-red-700' : 'border-transparent text-slate-600 hover:text-slate-900'}`}
+              className={`flex shrink-0 items-center gap-1.5 border-b-[3px] px-4 py-3 text-[15px] font-semibold transition-colors ${tab === t.id ? 'border-red-600 text-red-700' : 'border-transparent text-slate-600 hover:text-slate-900'}`}
             >
               <t.icon size={15} />{t.label}
             </button>
