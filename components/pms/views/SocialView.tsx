@@ -80,6 +80,14 @@ function PreviewModal({ posts, index, setIndex, project, onClose }: { posts: Soc
 
 const ink = 'text-slate-800'
 const link = 'font-medium text-blue-600 underline decoration-blue-300 underline-offset-2'
+// no posting on Saturday and Sunday
+const isWeekend = (iso: string) => { const d = parseISO(iso).getDay(); return d === 0 || d === 6 }
+function nextWeekdays(n: number, from = new Date()): string[] {
+  const out: string[] = []
+  for (let d = from; out.length < n; d = addDays(d, 1)) { const iso = toIso(d); if (!isWeekend(iso)) out.push(iso) }
+  return out
+}
+
 const cell = 'w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 text-sm outline-none hover:border-slate-200 focus:border-red-300 focus:bg-white focus:ring-2 focus:ring-red-100'
 
 export function SocialView({ project }: { project: Project }) {
@@ -101,7 +109,7 @@ export function SocialView({ project }: { project: Project }) {
   useEffect(() => { load() }, [load])
 
   const today = toIso(new Date())
-  const isMissed = (p: SocialPost) => p.status !== 'posted' && p.post_date < today
+  const isMissed = (p: SocialPost) => p.status !== 'posted' && p.post_date < today && !isWeekend(p.post_date)
   const byDate = useMemo(() => {
     const m = new Map<string, SocialPost[]>()
     for (const p of posts) m.set(p.post_date, [...(m.get(p.post_date) ?? []), p])
@@ -111,15 +119,17 @@ export function SocialView({ project }: { project: Project }) {
   // tracker numbers
   const todayPosts = byDate.get(today) ?? []
   const todayState = todayPosts.some(p => p.status === 'posted') ? 'posted'
+    : isWeekend(today) && todayPosts.length === 0 ? 'weekend'
     : todayPosts.length === 0 ? 'none'
     : todayPosts.some(p => p.status === 'approved' || p.status === 'scheduled') ? 'ready' : 'notready'
   const missedCount = posts.filter(isMissed).length
   let streak = 0
   for (let d = addDays(new Date(), todayPosts.some(p => p.status === 'posted') ? 0 : -1); ; d = addDays(d, -1)) {
+    if (isWeekend(toIso(d)) && !(byDate.get(toIso(d)) ?? []).some(p => p.status === 'posted')) continue
     if ((byDate.get(toIso(d)) ?? []).some(p => p.status === 'posted')) streak++; else break
     if (streak > 3650) break
   }
-  const next7 = Array.from({ length: 7 }, (_, i) => toIso(addDays(new Date(), i)))
+  const next7 = nextWeekdays(5)
   const planned7 = next7.filter(d => (byDate.get(d) ?? []).length > 0).length
   const ready7 = next7.filter(d => (byDate.get(d) ?? []).some(p => ['approved', 'scheduled', 'posted'].includes(p.status))).length
 
@@ -134,13 +144,13 @@ export function SocialView({ project }: { project: Project }) {
 
   const addPost = async (date?: string) => {
     const last = posts.length ? posts[posts.length - 1].post_date : today
-    const d = date ?? (last < today ? today : toIso(addDays(parseISO(last), 1)))
+    const d = date ?? nextWeekdays(1, last < today ? new Date() : addDays(parseISO(last), 1))[0]
     await db.from('pms_social_posts').insert({ project_id: project.id, post_date: d, created_by: me.id, owner_id: me.id })
     await load()
   }
 
   const planNext14 = async () => {
-    const rows = Array.from({ length: 14 }, (_, i) => toIso(addDays(new Date(), i)))
+    const rows = nextWeekdays(10)
       .filter(d => !(byDate.get(d) ?? []).length)
       .map(d => ({ project_id: project.id, post_date: d, created_by: me.id, owner_id: me.id }))
     if (rows.length) { await db.from('pms_social_posts').insert(rows); await load() }
@@ -160,6 +170,7 @@ export function SocialView({ project }: { project: Project }) {
     ready: { text: 'Ready to post', cls: 'text-blue-700 bg-blue-50 border-blue-200' },
     notready: { text: 'Planned, not approved', cls: 'text-amber-700 bg-amber-50 border-amber-200' },
     none: { text: 'Nothing planned', cls: 'text-red-700 bg-red-50 border-red-200' },
+    weekend: { text: 'Weekend, no post', cls: 'text-slate-600 bg-slate-50 border-slate-200' },
   }[todayState]
 
   return (
@@ -178,8 +189,8 @@ export function SocialView({ project }: { project: Project }) {
           <p className="mt-0.5 text-lg font-semibold">{missedCount}</p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Next 7 days</p>
-          <p className="mt-0.5 text-lg font-semibold text-slate-900">{planned7}/7 planned <span className="text-sm font-medium text-slate-500">· {ready7} ready</span></p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Next 5 working days</p>
+          <p className="mt-0.5 text-lg font-semibold text-slate-900">{planned7}/5 planned <span className="text-sm font-medium text-slate-500">· {ready7} ready</span></p>
         </div>
       </div>
 
@@ -191,8 +202,8 @@ export function SocialView({ project }: { project: Project }) {
           </button>
         ))}
         <div className="ml-auto flex gap-2">
-          <button onClick={planNext14} className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50" title="Add an empty row for every day in the next 14 days that has no post">
-            <CalendarPlus size={15} /> Plan next 14 days
+          <button onClick={planNext14} className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50" title="Add an empty row for each working day (Mon to Fri) in the next 2 weeks that has no post">
+            <CalendarPlus size={15} /> Plan next 2 weeks
           </button>
           <button onClick={() => addPost()} className="flex items-center gap-1.5 rounded-lg bg-gradient-to-br from-red-600 to-orange-500 px-3.5 py-1.5 text-sm font-semibold text-white shadow-sm">
             <Plus size={15} /> Add post
@@ -274,7 +285,7 @@ export function SocialView({ project }: { project: Project }) {
             })}
             {shown.length === 0 && (
               <tr><td colSpan={8} className="px-4 py-10 text-center text-sm text-slate-500">
-                {posts.length === 0 ? 'No posts yet. Click "Plan next 14 days" to add a row for every day, then fill in the captions.' : 'Nothing in this view.'}
+                {posts.length === 0 ? 'No posts yet. Click "Plan next 2 weeks" to add a row for every working day, then fill in the captions.' : 'Nothing in this view.'}
               </td></tr>
             )}
           </tbody>
