@@ -83,6 +83,7 @@ export interface SocialPost {
   status: SocialStatus
   post_type: SocialType | null
   owner_id: string | null
+  collaborator_ids?: string[] | null
   post_url: string | null
   posted_at: string | null
   created_at: string

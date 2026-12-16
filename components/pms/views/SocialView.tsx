@@ -9,6 +9,7 @@ import { SOCIAL_STATUS, SOCIAL_TYPES } from '@/lib/pms/types'
 import type { Project, SocialPost, SocialStatus, SocialType } from '@/lib/pms/types'
 import { toIso } from '@/lib/pms/ui'
 import { usePms } from '../PmsContext'
+import { Avatar } from '../Bits'
 
 type Filter = 'todo' | 'missed' | 'posted' | 'all'
 const FILTERS: { id: Filter; label: string }[] = [
@@ -109,7 +110,7 @@ function PreviewModal({ posts, index, setIndex, project, onClose }: { posts: Soc
             <img src="/finsmart-mark.png" alt="" className="h-9 w-9 rounded-full bg-slate-900 p-1.5" />
             <div className="leading-tight">
               <p className="text-sm font-semibold text-slate-900">Finsmart Accounting</p>
-              <p className="text-[11px] text-slate-500">{project.name}{p.post_type ? ` · ${SOCIAL_TYPES.find(t => t.id === p.post_type)?.label}` : ''}{p.owner_id ? ` · ${member(p.owner_id)?.name ?? ''}` : ''}</p>
+              <p className="text-[11px] text-slate-500">{project.name}{p.post_type ? ` · ${SOCIAL_TYPES.find(t => t.id === p.post_type)?.label}` : ''}{p.owner_id ? ` · Owner: ${member(p.owner_id)?.name ?? ''}` : ''}{(p.collaborator_ids ?? []).length ? ` · With: ${(p.collaborator_ids ?? []).map(u => member(u)?.name).filter(Boolean).join(', ')}` : ''}</p>
             </div>
           </div>
           <p className="whitespace-pre-wrap px-4 py-3 text-[14px] leading-relaxed text-slate-800">{p.caption || <span className="text-slate-400">No caption yet.</span>}</p>
@@ -143,7 +144,7 @@ function nextWeekdays(n: number, from = new Date()): string[] {
 const cell = 'w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 text-sm outline-none hover:border-slate-200 focus:border-red-300 focus:bg-white focus:ring-2 focus:ring-red-100'
 
 export function SocialView({ project }: { project: Project }) {
-  const { me, team } = usePms()
+  const { me, team, member } = usePms()
   const db = useMemo(() => createClient(), [])
   const [posts, setPosts] = useState<SocialPost[]>([])
   const [loaded, setLoaded] = useState(false)
@@ -217,6 +218,14 @@ export function SocialView({ project }: { project: Project }) {
       : <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 ring-1 ring-red-200">Not saved, try again</span>
   }
 
+  const addCollab = async (p: SocialPost, uid: string) => {
+    const cur = p.collaborator_ids ?? []
+    if (!uid || cur.includes(uid)) return
+    await patch(p.id, { collaborator_ids: [...cur, uid] })
+    if (uid !== me.id) await db.from('pms_notifications').insert({ user_id: uid, actor_id: me.id, type: 'assigned', message: `${me.name} added you as a collaborator on the ${project.name} post for ${format(parseISO(p.post_date), 'd MMM')}` })
+  }
+  const dropCollab = (p: SocialPost, uid: string) => patch(p.id, { collaborator_ids: (p.collaborator_ids ?? []).filter(x => x !== uid) })
+
   const addPost = async (date?: string) => {
     const last = posts.length ? posts[posts.length - 1].post_date : today
     const d = date ?? nextWeekdays(1, last < today ? new Date() : addDays(parseISO(last), 1))[0]
@@ -287,7 +296,7 @@ export function SocialView({ project }: { project: Project }) {
       </div>
 
       <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full min-w-[1100px] table-fixed text-left">
+        <table className="w-full min-w-[1300px] table-fixed text-left">
           <thead>
             <tr className="bg-slate-100 text-xs font-bold uppercase tracking-wide text-slate-600">
               <th className="w-[150px] px-3 py-2.5">Date</th>
@@ -296,6 +305,7 @@ export function SocialView({ project }: { project: Project }) {
               <th className="w-[160px] px-3 py-2.5">Status</th>
               <th className="w-[110px] px-3 py-2.5">Type</th>
               <th className="w-[130px] px-3 py-2.5">Owner</th>
+              <th className="w-[190px] px-3 py-2.5">Collaborators</th>
               <th className="w-[190px] px-3 py-2.5">Live post link</th>
               <th className="w-[72px] px-1 py-2.5" />
             </tr>
@@ -344,6 +354,24 @@ export function SocialView({ project }: { project: Project }) {
                       {team.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                     </select>
                   </td>
+                  <td className="relative px-2 py-2">{ind(p.id, 'collaborator_ids')}
+                    <div className="flex flex-wrap items-center gap-1.5 px-1">
+                      {(p.collaborator_ids ?? []).map(uid => {
+                        const m = member(uid)
+                        if (!m) return null
+                        return (
+                          <span key={uid} className="group relative" title={m.name}>
+                            <Avatar m={m} size={26} />
+                            <button onClick={() => dropCollab(p, uid)} className="absolute -right-1 -top-1 hidden h-4 w-4 items-center justify-center rounded-full bg-slate-700 text-white group-hover:flex" aria-label={`Remove ${m.name}`}><X size={10} /></button>
+                          </span>
+                        )
+                      })}
+                      <select value="" onChange={e => addCollab(p, e.target.value)} className="h-7 w-[72px] rounded-full border border-dashed border-slate-300 bg-white px-2 text-xs font-semibold text-slate-600 outline-none hover:border-red-300">
+                        <option value="">+ Add</option>
+                        {team.filter(m => !(p.collaborator_ids ?? []).includes(m.id)).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                      </select>
+                    </div>
+                  </td>
                   <td className="relative px-2 py-2">{ind(p.id, 'post_url')}
                     <div className="flex items-center gap-1">
                       <input defaultValue={p.post_url ?? ''} placeholder={p.status === 'posted' ? 'Paste the post link' : 'After posting'}
@@ -359,7 +387,7 @@ export function SocialView({ project }: { project: Project }) {
               )
             })}
             {shown.length === 0 && (
-              <tr><td colSpan={8} className="px-4 py-10 text-center text-sm text-slate-500">
+              <tr><td colSpan={9} className="px-4 py-10 text-center text-sm text-slate-500">
                 {posts.length === 0 ? 'No posts yet. Click "Plan next 2 weeks" to add a row for every working day, then fill in the captions.' : 'Nothing in this view.'}
               </td></tr>
             )}
