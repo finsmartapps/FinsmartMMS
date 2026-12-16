@@ -146,9 +146,8 @@ export default function LoginPage() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#F5F5F7] px-4">
         <div className="mb-8 text-center">
-          <div className="inline-flex items-center justify-center w-[52px] h-[52px] rounded-[14px] gradient-brand mb-4 shadow-md">
-            <span className="text-white text-xl font-bold tracking-tight">F</span>
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/finsmart-logo.png" alt="Finsmart - Outsource Accounting Partner" className="mx-auto mb-5 h-auto w-[260px]" />
           <h1 className="text-[22px] font-semibold text-[#1D1D1F] tracking-tight">Set New Password</h1>
           <p className="text-[#6E6E73] mt-1 text-sm">Choose a new password for your account</p>
         </div>
@@ -197,9 +196,8 @@ export default function LoginPage() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#F5F5F7] px-4">
         <div className="mb-8 text-center">
-          <div className="inline-flex items-center justify-center w-[52px] h-[52px] rounded-[14px] gradient-brand mb-4 shadow-md">
-            <span className="text-white text-xl font-bold tracking-tight">F</span>
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/finsmart-logo.png" alt="Finsmart - Outsource Accounting Partner" className="mx-auto mb-5 h-auto w-[260px]" />
           <h1 className="text-[22px] font-semibold text-[#1D1D1F] tracking-tight">Reset Password</h1>
           <p className="text-[#6E6E73] mt-1 text-sm">We'll send a reset link to your email</p>
         </div>
@@ -252,9 +250,8 @@ export default function LoginPage() {
     <div className="min-h-screen flex flex-col items-center justify-center bg-[#F5F5F7] px-4">
 
       <div className="mb-8 text-center">
-        <div className="inline-flex items-center justify-center w-[52px] h-[52px] rounded-[14px] gradient-brand mb-4 shadow-md">
-          <span className="text-white text-xl font-bold tracking-tight">F</span>
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/finsmart-logo.png" alt="Finsmart - Outsource Accounting Partner" className="mx-auto mb-5 h-auto w-[260px]" />
         <h1 className="text-[22px] font-semibold text-[#1D1D1F] tracking-tight">Finsmart MMS</h1>
         <p className="text-[#6E6E73] mt-1 text-sm">Management & Marketing Suite</p>
       </div>

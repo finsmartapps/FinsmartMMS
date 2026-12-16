@@ -234,8 +234,8 @@ export function SocialView({ project }: { project: Project }) {
                   <td className="px-2 py-2">
                     <div className="flex items-center gap-1">
                       <input defaultValue={p.image_url ?? ''} placeholder="https://drive.google.com/…"
-                        onBlur={e => (e.target.value.trim() || null) !== p.image_url && patch(p.id, { image_url: e.target.value.trim() || null })} className={cell} />
-                      {p.image_url && <a href={p.image_url} target="_blank" rel="noreferrer" className="shrink-0 rounded p-1 text-slate-400 hover:text-red-600" title="Open image"><ExternalLink size={14} /></a>}
+                        onBlur={e => (e.target.value.trim() || null) !== p.image_url && patch(p.id, { image_url: e.target.value.trim() || null })} className={`${cell} ${p.image_url ? 'font-medium text-blue-600' : ''}`} />
+                      {p.image_url && <a href={p.image_url} target="_blank" rel="noreferrer" className="shrink-0 rounded p-1 text-blue-500 hover:text-blue-700" title="Open image"><ExternalLink size={14} /></a>}
                     </div>
                   </td>
                   <td className="px-2 py-2">
@@ -259,8 +259,8 @@ export function SocialView({ project }: { project: Project }) {
                   <td className="px-2 py-2">
                     <div className="flex items-center gap-1">
                       <input defaultValue={p.post_url ?? ''} placeholder={p.status === 'posted' ? 'Paste the post link' : 'After posting'}
-                        onBlur={e => (e.target.value.trim() || null) !== p.post_url && patch(p.id, { post_url: e.target.value.trim() || null })} className={cell} />
-                      {p.post_url && <a href={p.post_url} target="_blank" rel="noreferrer" className="shrink-0 rounded p-1 text-slate-400 hover:text-red-600" title="Open post"><ExternalLink size={14} /></a>}
+                        onBlur={e => (e.target.value.trim() || null) !== p.post_url && patch(p.id, { post_url: e.target.value.trim() || null })} className={`${cell} ${p.post_url ? 'font-medium text-blue-600' : ''}`} />
+                      {p.post_url && <a href={p.post_url} target="_blank" rel="noreferrer" className="shrink-0 rounded p-1 text-blue-500 hover:text-blue-700" title="Open post"><ExternalLink size={14} /></a>}
                     </div>
                   </td>
                   <td className="px-1 py-2 text-center">
