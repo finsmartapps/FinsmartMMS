@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { addDays, format, parseISO, differenceInCalendarDays } from 'date-fns'
-import { CalendarPlus, ChevronLeft, ChevronRight, Eye, ExternalLink, Plus, Trash2, X } from 'lucide-react'
+import { Check, CalendarPlus, ChevronLeft, ChevronRight, Eye, ExternalLink, Loader2, Plus, Trash2, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { fetchSocialPosts } from '@/lib/pms/data'
 import { SOCIAL_STATUS, SOCIAL_TYPES } from '@/lib/pms/types'
@@ -97,6 +97,7 @@ export function SocialView({ project }: { project: Project }) {
   const [loaded, setLoaded] = useState(false)
   const [filter, setFilter] = useState<Filter>('todo')
   const [err, setErr] = useState('')
+  const [flash, setFlash] = useState<Record<string, 'saving' | 'saved' | 'error'>>({})
   const [previewIdx, setPreviewIdx] = useState<number | null>(null)
 
   const load = useCallback(async () => {
@@ -139,7 +140,29 @@ export function SocialView({ project }: { project: Project }) {
     const next = { ...change } as Partial<SocialPost>
     if (change.status) next.posted_at = change.status === 'posted' ? new Date().toISOString() : null
     setPosts(ps => ps.map(p => p.id === id ? { ...p, ...next } : p))
-    await db.from('pms_social_posts').update(next).eq('id', id)
+    const keys = Object.keys(change).map(k => `${id}:${k}`)
+    const mark = (v: 'saving' | 'saved' | 'error' | null) => setFlash(f => {
+      const n = { ...f }
+      for (const k of keys) { if (v) n[k] = v; else delete n[k] }
+      return n
+    })
+    mark('saving')
+    const t0 = Date.now()
+    const { error } = await db.from('pms_social_posts').update(next).eq('id', id)
+    const wait = Math.max(0, 500 - (Date.now() - t0))   // keep the spinner visible long enough to notice
+    if (wait) await new Promise(r => setTimeout(r, wait))
+    mark(error ? 'error' : 'saved')
+    setTimeout(() => mark(null), error ? 4000 : 1800)
+  }
+
+  const ind = (id: string, field: string) => {
+    const v = flash[`${id}:${field}`]
+    if (!v) return null
+    return v === 'saving'
+      ? <span className="pointer-events-none absolute right-3 top-3 flex items-center gap-1 rounded-full bg-white/95 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 shadow-sm ring-1 ring-slate-200"><Loader2 size={11} className="animate-spin" />Saving…</span>
+      : v === 'saved'
+      ? <span className="pointer-events-none absolute right-3 top-3 flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 shadow-sm ring-1 ring-emerald-200"><Check size={11} strokeWidth={3} />Saved</span>
+      : <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 ring-1 ring-red-200">Not saved, try again</span>
   }
 
   const addPost = async (date?: string) => {
@@ -233,43 +256,43 @@ export function SocialView({ project }: { project: Project }) {
               const diff = differenceInCalendarDays(parseISO(p.post_date), new Date())
               return (
                 <tr key={p.id} className={`border-t border-slate-100 align-top ${missed ? 'bg-red-50/60' : isToday ? 'bg-amber-50/60' : ''}`}>
-                  <td className="px-2 py-2">
+                  <td className="relative px-2 py-2">{ind(p.id, 'post_date')}
                     <input type="date" defaultValue={p.post_date} onBlur={e => e.target.value && e.target.value !== p.post_date && patch(p.id, { post_date: e.target.value }).then(load)} className={`${cell} ${ink}`} />
                     <p className={`px-2 text-[11px] font-semibold ${missed ? 'text-red-600' : isToday ? 'text-amber-700' : 'text-slate-400'}`}>
                       {format(parseISO(p.post_date), 'EEE')}{missed ? ' · missed' : isToday ? ' · today' : diff === 1 ? ' · tomorrow' : ''}
                     </p>
                   </td>
-                  <td className="px-2 py-2">
+                  <td className="relative px-2 py-2">{ind(p.id, 'caption')}
                     <textarea defaultValue={p.caption} rows={3} placeholder="Write the caption…"
                       onBlur={e => e.target.value !== p.caption && patch(p.id, { caption: e.target.value })}
                       className={`${cell} ${ink} resize-y leading-snug`} />
                   </td>
-                  <td className="px-2 py-2">
+                  <td className="relative px-2 py-2">{ind(p.id, 'image_url')}
                     <div className="flex items-center gap-1">
                       <input defaultValue={p.image_url ?? ''} placeholder="https://drive.google.com/…"
                         onBlur={e => (e.target.value.trim() || null) !== p.image_url && patch(p.id, { image_url: e.target.value.trim() || null })} className={`${cell} ${p.image_url ? link : ink}`} />
                       {p.image_url && <a href={p.image_url} target="_blank" rel="noreferrer" className="shrink-0 rounded p-1 text-blue-500 hover:text-blue-700" title="Open image"><ExternalLink size={14} /></a>}
                     </div>
                   </td>
-                  <td className="px-2 py-2">
+                  <td className="relative px-2 py-2">{ind(p.id, 'status')}
                     <select value={p.status} onChange={e => patch(p.id, { status: e.target.value as SocialStatus })}
                       className="w-full rounded-full border-0 px-2.5 py-1.5 text-xs font-semibold outline-none" style={{ color: st.color, background: st.bg }}>
                       {(Object.keys(SOCIAL_STATUS) as SocialStatus[]).map(s => <option key={s} value={s}>{SOCIAL_STATUS[s].label}</option>)}
                     </select>
                   </td>
-                  <td className="px-2 py-2">
+                  <td className="relative px-2 py-2">{ind(p.id, 'post_type')}
                     <select value={p.post_type ?? ''} onChange={e => patch(p.id, { post_type: (e.target.value || null) as SocialType | null })} className={`${cell} ${ink}`}>
                       <option value="">–</option>
                       {SOCIAL_TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
                     </select>
                   </td>
-                  <td className="px-2 py-2">
+                  <td className="relative px-2 py-2">{ind(p.id, 'owner_id')}
                     <select value={p.owner_id ?? ''} onChange={e => patch(p.id, { owner_id: e.target.value || null })} className={`${cell} ${ink}`}>
                       <option value="">Unassigned</option>
                       {team.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                     </select>
                   </td>
-                  <td className="px-2 py-2">
+                  <td className="relative px-2 py-2">{ind(p.id, 'post_url')}
                     <div className="flex items-center gap-1">
                       <input defaultValue={p.post_url ?? ''} placeholder={p.status === 'posted' ? 'Paste the post link' : 'After posting'}
                         onBlur={e => (e.target.value.trim() || null) !== p.post_url && patch(p.id, { post_url: e.target.value.trim() || null })} className={`${cell} ${p.post_url ? link : ink}`} />
