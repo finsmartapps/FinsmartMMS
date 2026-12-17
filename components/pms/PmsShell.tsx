@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { BarChart3, Bell, CheckCircle2, Home, LayoutGrid, LogOut, Menu, Plus, Search, Users, X, ArrowLeft, ChevronDown, ChevronRight } from 'lucide-react'
@@ -11,6 +11,7 @@ import type { Task } from '@/lib/pms/types'
 import { PmsProvider, usePms } from './PmsContext'
 import { TaskPanel } from './TaskPanel'
 import { Avatar } from './Bits'
+import { SortableNav } from './SortableNav'
 
 export function PmsShell({ me, children }: { me: { id: string; name: string; isAdmin: boolean; hasMms: boolean }; children: React.ReactNode }) {
   return (
@@ -63,8 +64,33 @@ function Sidebar() {
   const pathname = usePathname()
   const router = useRouter()
   const [creating, setCreating] = useState<null | 'project' | 'social'>(null)
-  const live = projects.filter(p => !p.is_archived && p.kind !== 'social')
-  const social = projects.filter(p => !p.is_archived && p.kind === 'social')
+  // each person's own sidebar order (saved in the database; falls back to this browser if the table is not set up)
+  const [order, setOrder] = useState<Record<string, number>>({})
+  const orderDb = useMemo(() => createClient(), [])
+  useEffect(() => {
+    let off = false
+    ;(async () => {
+      const { data, error } = await orderDb.from('pms_project_order').select('project_id, position').eq('user_id', me.id)
+      let map: Record<string, number> = {}
+      if (!error && data) for (const r of data as { project_id: string; position: number }[]) map[r.project_id] = r.position
+      else { try { map = JSON.parse(localStorage.getItem('pms-nav-order') ?? '{}') } catch { /* ignore */ } }
+      if (!off) setOrder(map)
+    })()
+    return () => { off = true }
+  }, [orderDb, me.id])
+  const byOrder = useCallback((list: typeof projects) => {
+    const listed = list.filter(p => order[p.id] !== undefined).sort((a, b) => order[a.id] - order[b.id])
+    return [...listed, ...list.filter(p => order[p.id] === undefined)]
+  }, [order])
+  const saveOrder = async (ids: string[]) => {
+    const next = { ...order }
+    ids.forEach((id, i) => { next[id] = i })
+    setOrder(next)
+    const { error } = await orderDb.from('pms_project_order').upsert(ids.map((id, i) => ({ user_id: me.id, project_id: id, position: i })), { onConflict: 'user_id,project_id' })
+    if (error) { try { localStorage.setItem('pms-nav-order', JSON.stringify(next)) } catch { /* ignore */ } }
+  }
+  const live = byOrder(projects.filter(p => !p.is_archived && p.kind !== 'social'))
+  const social = byOrder(projects.filter(p => !p.is_archived && p.kind === 'social'))
   const [shut, setShut] = useState<{ projects?: boolean; social?: boolean }>({})
   useEffect(() => { try { setShut(JSON.parse(localStorage.getItem('pms-nav-shut') ?? '{}')) } catch { /* ignore */ } }, [])
   const toggleGroup = (k: 'projects' | 'social') => setShut(prev => { const n = { ...prev, [k]: !prev[k] }; try { localStorage.setItem('pms-nav-shut', JSON.stringify(n)) } catch { /* ignore */ } return n })
@@ -96,19 +122,7 @@ function Sidebar() {
           <button onClick={() => setCreating('project')} className="rounded-md bg-white/10 p-1 text-white hover:bg-red-600" title="New project"><Plus size={14} /></button>
         </div>
         <div className="mt-1 space-y-0.5">
-        {!shut.projects && live.map(p => {
-          const active = pathname === `/pms/projects/${p.id}`
-          return (
-            <Link
-              key={p.id}
-              href={`/pms/projects/${p.id}`}
-              className={`flex items-center gap-2.5 rounded-lg px-3 py-1 text-sm transition-colors ${active ? 'bg-white/15 font-semibold text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`}
-            >
-              <span className="h-2.5 w-2.5 shrink-0 rounded-[4px]" style={{ background: p.color }} />
-              <span className="truncate">{p.name}</span>
-            </Link>
-          )
-        })}
+        {!shut.projects && <SortableNav items={live} pathname={pathname} onReorder={saveOrder} />}
         {!shut.projects && live.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">No projects yet.</p>}
         </div>
 
@@ -119,19 +133,7 @@ function Sidebar() {
           <button onClick={() => setCreating('social')} className="rounded-md bg-white/10 p-1 text-white hover:bg-red-600" title="New social media channel"><Plus size={14} /></button>
         </div>
         <div className="mt-1 space-y-0.5">
-        {!shut.social && social.map(p => {
-          const active = pathname === `/pms/projects/${p.id}`
-          return (
-            <Link
-              key={p.id}
-              href={`/pms/projects/${p.id}`}
-              className={`flex items-center gap-2.5 rounded-lg px-3 py-1 text-sm transition-colors ${active ? 'bg-white/15 font-semibold text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`}
-            >
-              <span className="h-2.5 w-2.5 shrink-0 rounded-[4px]" style={{ background: p.color }} />
-              <span className="truncate">{p.name}</span>
-            </Link>
-          )
-        })}
+        {!shut.social && <SortableNav items={social} pathname={pathname} onReorder={saveOrder} />}
         {!shut.social && social.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">No channels yet. Add LinkedIn, Instagram, Facebook.</p>}
         </div>
       </div>
