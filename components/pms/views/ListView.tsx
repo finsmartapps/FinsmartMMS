@@ -16,6 +16,8 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [newSection, setNewSection] = useState('')
+  const [dues, setDues] = useState<Record<string, string>>({})
+  const [missing, setMissing] = useState<string | null>(null)
   const tops = tasks.filter(t => !t.parent_id)
   const subCount = (id: string) => {
     const s = tasks.filter(t => t.parent_id === id)
@@ -36,8 +38,12 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
     const key = sectionId ?? 'none'
     const title = (drafts[key] ?? '').trim()
     if (!title) return
+    const due_date = dues[key]
+    if (!due_date) { setMissing(key); return }
     setDrafts({ ...drafts, [key]: '' })
-    await createTask(db, { title, project_id: project.id, section_id: sectionId, position: nextPosition(items) }, me.id)
+    setDues({ ...dues, [key]: '' })
+    setMissing(null)
+    await createTask(db, { title, project_id: project.id, section_id: sectionId, due_date, position: nextPosition(items) }, me.id)
     reload(); bump()
   }
 
@@ -118,6 +124,15 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
                     placeholder="Add task…"
                     className="w-full bg-transparent text-sm font-medium outline-none placeholder:font-semibold placeholder:text-red-500/80"
                   />
+                  <input
+                    type="date"
+                    value={dues[key] ?? ''}
+                    onChange={e => { setDues({ ...dues, [key]: e.target.value }); setMissing(null) }}
+                    onKeyDown={e => e.key === 'Enter' && add(g.id, g.items)}
+                    title="Due date (required)"
+                    className={`shrink-0 rounded-lg border px-2 py-1 text-xs outline-none ${missing === key ? 'border-red-500 ring-2 ring-red-100' : 'border-slate-300'}`}
+                  />
+                  {missing === key && <span className="shrink-0 text-xs font-semibold text-red-600">Pick a due date</span>}
                 </div>)}
               </div>
             )}

@@ -67,7 +67,7 @@ export function BoardView({ project, sections, tasks, reload }: { project: Proje
       <div className="flex gap-4 overflow-x-auto px-4 pb-24 pt-2 md:px-8">
         {cols.map(c => (
           <Column key={c.id ?? 'none'} id={c.id} name={c.name} tasks={all.filter(t => (c.id ? t.section_id === c.id : !t.section_id)).sort((a, b) => a.position - b.position)}
-            onAdd={async title => { await createTask(db, { title, project_id: project.id, section_id: c.id, position: nextPosition(all.filter(t => t.section_id === c.id)) }, me.id); reload(); bump() }} />
+            onAdd={async (title, due_date) => { await createTask(db, { title, project_id: project.id, section_id: c.id, due_date, position: nextPosition(all.filter(t => t.section_id === c.id)) }, me.id); reload(); bump() }} />
         ))}
         <div className="w-72 shrink-0">
           <input value={newSection} onChange={e => setNewSection(e.target.value)} onKeyDown={e => e.key === 'Enter' && addSection()} placeholder="+ Add section"
@@ -79,9 +79,16 @@ export function BoardView({ project, sections, tasks, reload }: { project: Proje
   )
 }
 
-function Column({ id, name, tasks, onAdd }: { id: string | null; name: string; tasks: Task[]; onAdd: (t: string) => void }) {
+function Column({ id, name, tasks, onAdd }: { id: string | null; name: string; tasks: Task[]; onAdd: (t: string, due: string) => void }) {
   const { setNodeRef, isOver } = useDroppable({ id: `col:${id ?? 'none'}` })
   const [draft, setDraft] = useState('')
+  const [due, setDue] = useState('')
+  const [missing, setMissing] = useState(false)
+  const submit = () => {
+    if (!draft.trim()) return
+    if (!due) { setMissing(true); return }
+    onAdd(draft.trim(), due); setDraft(''); setDue(''); setMissing(false)
+  }
   return (
     <div ref={setNodeRef} className={`flex w-72 shrink-0 flex-col rounded-2xl p-2 transition-colors ${isOver ? 'bg-red-100/80' : 'bg-slate-200/80'}`}>
       <div className="flex items-center gap-2 px-2 py-1.5">
@@ -91,11 +98,21 @@ function Column({ id, name, tasks, onAdd }: { id: string | null; name: string; t
       <div className="space-y-2 pt-1">
         {tasks.map(t => <Card key={t.id} task={t} />)}
       </div>
-      <div className="mt-2 flex items-center gap-2 rounded-xl px-2 py-2">
-        <Plus size={15} className="text-slate-500" />
-        <input value={draft} onChange={e => setDraft(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter' && draft.trim()) { onAdd(draft.trim()); setDraft('') } }}
-          placeholder="Add task" className="w-full bg-transparent text-sm outline-none placeholder:text-slate-500" />
+      <div className="mt-2 rounded-xl px-2 py-2">
+        <div className="flex items-center gap-2">
+          <Plus size={15} className="text-slate-500" />
+          <input value={draft} onChange={e => setDraft(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && submit()}
+            placeholder="Add task" className="w-full bg-transparent text-sm outline-none placeholder:text-slate-500" />
+        </div>
+        {draft.trim() && (
+          <div className="mt-1.5 flex items-center gap-2 pl-6">
+            <input type="date" value={due} onChange={e => { setDue(e.target.value); setMissing(false) }} onKeyDown={e => e.key === 'Enter' && submit()}
+              title="Due date (required)" className={`rounded-lg border bg-white px-2 py-1 text-xs outline-none ${missing ? 'border-red-500 ring-2 ring-red-100' : 'border-slate-300'}`} />
+            <button onClick={submit} className="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-bold text-white">Add</button>
+            {missing && <span className="text-xs font-semibold text-red-600">Pick a due date</span>}
+          </div>
+        )}
       </div>
     </div>
   )

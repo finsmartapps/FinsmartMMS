@@ -235,7 +235,7 @@ export function TaskPanel() {
                     <button className={chip} onClick={() => patch({ due_date: toIso(new Date()) })}>Today</button>
                     <button className={chip} onClick={() => patch({ due_date: toIso(addDays(new Date(), 1)) })}>Tomorrow</button>
                     <button className={chip} onClick={() => patch({ due_date: toIso(nextMonday(new Date())) })}>Next week</button>
-                    {task.due_date && <button className="px-1.5 text-xs font-semibold text-slate-500 hover:text-red-600" onClick={() => patch({ due_date: null })}>Clear</button>}
+                    {task.due_date && !task.project_id && <button className="px-1.5 text-xs font-semibold text-slate-500 hover:text-red-600" onClick={() => patch({ due_date: null })}>Clear</button>}
                   </div>
                 </div>
 

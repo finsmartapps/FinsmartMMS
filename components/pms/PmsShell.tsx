@@ -280,7 +280,7 @@ function QuickAdd({ onClose }: { onClose: () => void }) {
   const [saving, setSaving] = useState(false)
 
   const save = async () => {
-    if (!title.trim()) return
+    if (!title.trim() || !due) return
     setSaving(true)
     let position = 1
     if (projectId) {
@@ -292,7 +292,7 @@ function QuickAdd({ onClose }: { onClose: () => void }) {
       const { data } = await db.from('pms_sections').select('id').eq('project_id', projectId).order('position').limit(1)
       section_id = data?.[0]?.id ?? null
     }
-    await createTask(db, { title: title.trim(), project_id: projectId || null, section_id, assignee_id: assignee || null, due_date: due || null, position }, me.id)
+    await createTask(db, { title: title.trim(), project_id: projectId || null, section_id, assignee_id: assignee || null, due_date: due, position }, me.id)
     if (assignee && assignee !== me.id) {
       await db.from('pms_notifications').insert({ user_id: assignee, actor_id: me.id, type: 'assigned', message: `${me.name} assigned you "${title.trim()}"` })
     }
@@ -323,13 +323,13 @@ function QuickAdd({ onClose }: { onClose: () => void }) {
               {team.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
           </label>
-          <label className="text-xs font-semibold text-slate-600">Due date
-            <input type="date" value={due} onChange={e => setDue(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm font-normal" />
+          <label className="text-xs font-semibold text-slate-600">Due date <span className="text-red-600">*</span>
+            <input type="date" required value={due} onChange={e => setDue(e.target.value)} className={`mt-1 w-full rounded-lg border px-2 py-2 text-sm font-normal ${due ? 'border-slate-300' : 'border-red-300'}`} />
           </label>
         </div>
         <div className="mt-5 flex justify-end gap-2">
           <button onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-          <button onClick={save} disabled={!title.trim() || saving} className="rounded-lg bg-gradient-to-br from-red-600 to-orange-500 px-5 py-2 text-sm font-bold text-white shadow-md disabled:opacity-50">{saving ? 'Adding…' : 'Add task'}</button>
+          <button onClick={save} disabled={!title.trim() || !due || saving} title={!due ? 'Pick a due date first' : undefined} className="rounded-lg bg-gradient-to-br from-red-600 to-orange-500 px-5 py-2 text-sm font-bold text-white shadow-md disabled:opacity-50">{saving ? 'Adding…' : 'Add task'}</button>
         </div>
       </div>
     </div>
