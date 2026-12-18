@@ -84,10 +84,11 @@ function Column({ id, name, tasks, onAdd }: { id: string | null; name: string; t
   const [draft, setDraft] = useState('')
   const [due, setDue] = useState('')
   const [missing, setMissing] = useState(false)
-  const submit = () => {
+  const submit = (dueOverride?: string) => {
+    const d = dueOverride || due
     if (!draft.trim()) return
-    if (!due) { setMissing(true); return }
-    onAdd(draft.trim(), due); setDraft(''); setDue(''); setMissing(false)
+    if (!d) { setMissing(true); return }
+    onAdd(draft.trim(), d); setDraft(''); setDue(''); setMissing(false)
   }
   return (
     <div ref={setNodeRef} className={`flex w-72 shrink-0 flex-col rounded-2xl p-2 transition-colors ${isOver ? 'bg-red-100/80' : 'bg-slate-200/80'}`}>
@@ -107,9 +108,9 @@ function Column({ id, name, tasks, onAdd }: { id: string | null; name: string; t
         </div>
         {draft.trim() && (
           <div className="mt-1.5 flex items-center gap-2 pl-6">
-            <input type="date" value={due} onChange={e => { setDue(e.target.value); setMissing(false) }} onKeyDown={e => e.key === 'Enter' && submit()}
+            <input type="date" value={due} onChange={e => { setDue(e.target.value); setMissing(false); if (e.target.value >= '2000-01-01') submit(e.target.value) }} onKeyDown={e => e.key === 'Enter' && submit()}
               title="Due date (required)" className={`rounded-lg border bg-white px-2 py-1 text-xs outline-none ${missing ? 'border-red-500 ring-2 ring-red-100' : 'border-slate-300'}`} />
-            <button onClick={submit} className="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-bold text-white">Add</button>
+            <button onClick={() => submit()} className="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-bold text-white">Add</button>
             {missing && <span className="text-xs font-semibold text-red-600">Pick a due date</span>}
           </div>
         )}

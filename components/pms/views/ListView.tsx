@@ -34,11 +34,11 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
   if (loose.length) groups.unshift({ id: null, name: 'No section', items: loose })
   groups.push({ id: 'completed', name: 'Completed', items: doneTasks, done: true })
 
-  const add = async (sectionId: string | null, items: Task[]) => {
+  const add = async (sectionId: string | null, items: Task[], dueOverride?: string) => {
     const key = sectionId ?? 'none'
     const title = (drafts[key] ?? '').trim()
     if (!title) return
-    const due_date = dues[key]
+    const due_date = dueOverride || dues[key]
     if (!due_date) { setMissing(key); return }
     setDrafts({ ...drafts, [key]: '' })
     setDues({ ...dues, [key]: '' })
@@ -127,7 +127,11 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
                   <input
                     type="date"
                     value={dues[key] ?? ''}
-                    onChange={e => { setDues({ ...dues, [key]: e.target.value }); setMissing(null) }}
+                    onChange={e => {
+                      const v = e.target.value
+                      setDues({ ...dues, [key]: v }); setMissing(null)
+                      if (v >= '2000-01-01' && (drafts[key] ?? '').trim()) add(g.id, g.items, v)
+                    }}
                     onKeyDown={e => e.key === 'Enter' && add(g.id, g.items)}
                     title="Due date (required)"
                     className={`shrink-0 rounded-lg border px-2 py-1 text-xs outline-none ${missing === key ? 'border-red-500 ring-2 ring-red-100' : 'border-slate-300'}`}
