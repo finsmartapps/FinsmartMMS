@@ -133,6 +133,12 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
                     className={`shrink-0 rounded-lg border px-2 py-1 text-xs outline-none ${missing === key ? 'border-red-500 ring-2 ring-red-100' : 'border-slate-300'}`}
                   />
                   {missing === key && <span className="shrink-0 text-xs font-semibold text-red-600">Pick a due date</span>}
+                  {(drafts[key] ?? '').trim() && (
+                    <>
+                      <span className="hidden shrink-0 text-xs text-slate-500 md:inline">Press Enter ↵ or</span>
+                      <button onClick={() => add(g.id, g.items)} className="shrink-0 rounded-lg bg-red-600 px-3 py-1 text-xs font-bold text-white hover:bg-red-700">Add task</button>
+                    </>
+                  )}
                 </div>)}
               </div>
             )}
