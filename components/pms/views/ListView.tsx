@@ -1,7 +1,7 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { ChevronDown, ChevronRight, ListChecks, Plus } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { ChevronDown, ChevronLeft, ChevronRight, ListChecks, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { createTask, nextPosition, updateTask } from '@/lib/pms/data'
 import { PRIORITY_META } from '@/lib/pms/types'
@@ -20,6 +20,30 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
   const [missing, setMissing] = useState<string | null>(null)
   const [prios, setPrios] = useState<Record<string, string>>({})
   const tops = tasks.filter(t => !t.parent_id)
+
+  // Column order is remembered per person, per project (this browser).
+  type Col = 'assignee' | 'due' | 'priority'
+  const COL_LABEL: Record<Col, string> = { assignee: 'Assignee', due: 'Due date', priority: 'Priority' }
+  const COL_W: Record<Col, string> = { assignee: '150px', due: '110px', priority: '90px' }
+  const colKey = `pms-list-cols-${project.id}`
+  const [order, setOrder] = useState<Col[]>(['assignee', 'due', 'priority'])
+  useEffect(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(colKey) ?? 'null') as Col[] | null
+      if (Array.isArray(v) && v.length === 3 && (['assignee', 'due', 'priority'] as Col[]).every(c => v.includes(c))) setOrder(v)
+      else setOrder(['assignee', 'due', 'priority'])
+    } catch { /* keep default */ }
+  }, [colKey])
+  const moveCol = (c: Col, dir: -1 | 1) => {
+    const i = order.indexOf(c), j = i + dir
+    if (j < 0 || j >= order.length) return
+    const next = [...order];
+    [next[i], next[j]] = [next[j], next[i]]
+    setOrder(next)
+    try { localStorage.setItem(colKey, JSON.stringify(next)) } catch { /* ignore */ }
+  }
+  const gridVars = { ['--cols' as string]: `minmax(0,1fr) ${order.map(c => COL_W[c]).join(' ')}` } as React.CSSProperties
+  const GRID = 'md:[grid-template-columns:var(--cols)]'
   const subCount = (id: string) => {
     const s = tasks.filter(t => t.parent_id === id)
     return s.length ? `${s.filter(x => x.completed).length}/${s.length}` : null
@@ -62,8 +86,15 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
 
   return (
     <div className="px-4 pb-2 md:px-6">
-      <div className="hidden grid-cols-[minmax(0,1fr)_150px_110px_90px] items-center gap-3 mt-2 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold uppercase tracking-wide text-slate-600 md:grid">
-        <span>Task name</span><span>Assignee</span><span>Due date</span><span>Priority</span>
+      <div style={gridVars} className={`group/head mt-2 hidden items-center gap-3 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold uppercase tracking-wide text-slate-600 md:grid ${GRID}`}>
+        <span>Task name</span>
+        {order.map((c, i) => (
+          <span key={c} className="group/col flex items-center gap-0.5">
+            <button onClick={() => moveCol(c, -1)} disabled={i === 0} title="Move column left" className="rounded p-0.5 text-slate-400 opacity-0 hover:bg-slate-200 hover:text-slate-700 disabled:hidden group-hover/col:opacity-100"><ChevronLeft size={12} /></button>
+            {COL_LABEL[c]}
+            <button onClick={() => moveCol(c, 1)} disabled={i === order.length - 1} title="Move column right" className="rounded p-0.5 text-slate-400 opacity-0 hover:bg-slate-200 hover:text-slate-700 disabled:hidden group-hover/col:opacity-100"><ChevronRight size={12} /></button>
+          </span>
+        ))}
       </div>
 
       {groups.map(g => {
@@ -100,35 +131,40 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
                     <div
                       key={t.id}
                       onClick={() => openTask(t.id)}
-                      className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-slate-100 px-2 py-2 transition-colors hover:bg-slate-50 md:grid-cols-[minmax(0,1fr)_150px_110px_90px]"
+                      style={gridVars}
+                      className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-slate-100 px-2 py-2 transition-colors hover:bg-slate-50 ${GRID}`}
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
                         <CheckCircle done={t.completed} onToggle={() => toggle(t)} />
                         <span className={`truncate text-[15px] ${t.completed ? 'text-slate-500 line-through' : 'text-slate-800'}`}>{t.title}</span>
                         {subs && <span className="flex shrink-0 items-center gap-1 text-[11px] text-slate-500"><ListChecks size={12} />{subs}</span>}
                       </div>
-                      <div className="hidden items-center gap-2 md:flex">
-                        <Avatar m={member(t.assignee_id)} size={22} />
-                        <span className="truncate text-xs text-slate-600">{member(t.assignee_id)?.name}</span>
-                      </div>
-                      <span className={`hidden text-xs font-medium md:block ${due ? TONE_CLASS[due.tone] : ''}`}>{due?.text}</span>
-                      <div className="hidden md:block" onClick={e => e.stopPropagation()}>
-                        {t.priority ? <Pill {...PRIORITY_META[t.priority]} /> : (
-                          <select value="" onChange={async e => { if (e.target.value) { await updateTask(db, t.id, { priority: e.target.value as Priority }); reload() } }}
-                            className="w-full cursor-pointer rounded-lg border border-dashed border-slate-300 bg-transparent px-1 py-0.5 text-[11px] text-slate-400 outline-none hover:border-slate-400">
-                            <option value="">+ Priority</option>
-                            <option value="low">Low</option>
-                            <option value="medium">Medium</option>
-                            <option value="high">High</option>
-                          </select>
-                        )}
-                      </div>
+                      {order.map(c => c === 'assignee' ? (
+                        <div key={c} className="hidden items-center gap-2 md:flex">
+                          <Avatar m={member(t.assignee_id)} size={22} />
+                          <span className="truncate text-xs text-slate-600">{member(t.assignee_id)?.name}</span>
+                        </div>
+                      ) : c === 'due' ? (
+                        <span key={c} className={`hidden text-xs font-medium md:block ${due ? TONE_CLASS[due.tone] : ''}`}>{due?.text}</span>
+                      ) : (
+                        <div key={c} className="hidden md:block" onClick={e => e.stopPropagation()}>
+                          {t.priority ? <Pill {...PRIORITY_META[t.priority]} /> : (
+                            <select value="" onChange={async e => { if (e.target.value) { await updateTask(db, t.id, { priority: e.target.value as Priority }); reload() } }}
+                              className="w-full cursor-pointer rounded-lg border border-dashed border-slate-300 bg-transparent px-1 py-0.5 text-[11px] text-slate-400 outline-none hover:border-slate-400">
+                              <option value="">+ Priority</option>
+                              <option value="low">Low</option>
+                              <option value="medium">Medium</option>
+                              <option value="high">High</option>
+                            </select>
+                          )}
+                        </div>
+                      ))}
                       <div className="md:hidden"><Avatar m={member(t.assignee_id)} size={22} /></div>
                     </div>
                   )
                 })}
                 {g.done ? (g.items.length === 0 && <p className="px-2 py-2 text-sm text-slate-400">Tasks you tick off appear here.</p>) : (
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-2 py-2 md:grid-cols-[minmax(0,1fr)_150px_110px_90px]">
+                <div style={gridVars} className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-2 py-2 ${GRID}`}>
                   <div className="flex min-w-0 items-center gap-2.5">
                     <Plus size={16} className="shrink-0 text-red-500" />
                     <input
@@ -145,33 +181,36 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
                       </>
                     )}
                   </div>
-                  <div className="hidden md:block" />
-                  <div>
-                    <input
-                      type="date"
-                      value={dues[key] ?? ''}
-                      onChange={e => {
-                        const v = e.target.value
-                        setDues({ ...dues, [key]: v }); setMissing(null)
-                        if (v >= '2000-01-01' && (drafts[key] ?? '').trim()) add(g.id, g.items, v)
-                      }}
-                      onKeyDown={e => e.key === 'Enter' && add(g.id, g.items)}
-                      title="Due date (required)"
-                      className={`w-full rounded-lg border px-1 py-1 text-[11px] outline-none ${missing === key ? 'border-red-500 ring-2 ring-red-100' : 'border-slate-300'}`}
-                    />
-                    {missing === key && <span className="text-[11px] font-semibold text-red-600">Pick a due date</span>}
-                  </div>
-                  <select
-                    value={prios[key] ?? ''}
-                    onChange={e => setPrios({ ...prios, [key]: e.target.value })}
-                    title="Priority (optional)"
-                    className="hidden w-full rounded-lg border border-slate-300 bg-white px-1 py-1 text-[11px] outline-none md:block"
-                  >
-                    <option value="">Priority</option>
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
-                  </select>
+                  {order.map(c => c === 'assignee' ? <div key={c} className="hidden md:block" /> : c === 'due' ? (
+                    <div key={c}>
+                      <input
+                        type="date"
+                        value={dues[key] ?? ''}
+                        onChange={e => {
+                          const v = e.target.value
+                          setDues({ ...dues, [key]: v }); setMissing(null)
+                          if (v >= '2000-01-01' && (drafts[key] ?? '').trim()) add(g.id, g.items, v)
+                        }}
+                        onKeyDown={e => e.key === 'Enter' && add(g.id, g.items)}
+                        title="Due date (required)"
+                        className={`w-full rounded-lg border px-1 py-1 text-[11px] outline-none ${missing === key ? 'border-red-500 ring-2 ring-red-100' : 'border-slate-300'}`}
+                      />
+                      {missing === key && <span className="text-[11px] font-semibold text-red-600">Pick a due date</span>}
+                    </div>
+                  ) : (
+                    <select
+                      key={c}
+                      value={prios[key] ?? ''}
+                      onChange={e => setPrios({ ...prios, [key]: e.target.value })}
+                      title="Priority (optional)"
+                      className="hidden w-full rounded-lg border border-slate-300 bg-white px-1 py-1 text-[11px] outline-none md:block"
+                    >
+                      <option value="">Priority</option>
+                      <option value="low">Low</option>
+                      <option value="medium">Medium</option>
+                      <option value="high">High</option>
+                    </select>
+                  ))}
                 </div>)}
               </div>
             )}
