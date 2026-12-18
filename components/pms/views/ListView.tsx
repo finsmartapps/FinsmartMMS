@@ -91,10 +91,10 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
 
   return (
     <div className="px-4 pb-2 md:px-6">
-      <div style={gridVars} className={`group/head mt-2 hidden items-center gap-3 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold uppercase tracking-wide text-slate-600 md:grid ${GRID}`}>
+      <div style={gridVars} className={`group/head mt-2 hidden items-center gap-3 rounded-lg border border-slate-300 bg-slate-100 px-3 py-2 text-xs font-bold uppercase tracking-wide text-slate-600 md:grid ${GRID}`}>
         <span>Task name</span>
         {order.map((c, i) => (
-          <span key={c} className="group/col flex items-center gap-0.5">
+          <span key={c} className="group/col flex items-center gap-0.5 md:self-stretch md:border-l md:border-slate-300 md:pl-3">
             <button onClick={() => moveCol(c, -1)} disabled={i === 0} title="Move column left" className="rounded p-0.5 text-slate-400 opacity-0 hover:bg-slate-200 hover:text-slate-700 disabled:hidden group-hover/col:opacity-100"><ChevronLeft size={12} /></button>
             {COL_LABEL[c]}
             <button onClick={() => moveCol(c, 1)} disabled={i === order.length - 1} title="Move column right" className="rounded p-0.5 text-slate-400 opacity-0 hover:bg-slate-200 hover:text-slate-700 disabled:hidden group-hover/col:opacity-100"><ChevronRight size={12} /></button>
@@ -137,7 +137,7 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
                       key={t.id}
                       onClick={() => openTask(t.id)}
                       style={gridVars}
-                      className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-slate-100 px-2 py-2 transition-colors hover:bg-slate-50 ${GRID}`}
+                      className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-slate-300 px-2 py-2 transition-colors hover:bg-slate-50 md:gap-x-0 ${GRID}`}
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
                         <CheckCircle done={t.completed} onToggle={() => toggle(t)} />
@@ -145,14 +145,14 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
                         {subs && <span className="flex shrink-0 items-center gap-1 text-[11px] text-slate-500"><ListChecks size={12} />{subs}</span>}
                       </div>
                       {order.map(c => c === 'assignee' ? (
-                        <div key={c} className="hidden items-center gap-2 md:flex">
+                        <div key={c} className="hidden items-center gap-2 md:flex md:self-stretch md:border-l md:border-slate-300 md:pl-3">
                           <Avatar m={member(t.assignee_id)} size={22} />
                           <span className="truncate text-xs text-slate-600">{member(t.assignee_id)?.name}</span>
                         </div>
                       ) : c === 'due' ? (
-                        <span key={c} className={`hidden text-xs font-medium md:block ${due ? TONE_CLASS[due.tone] : ''}`}>{due?.text}</span>
+                        <span key={c} className={`hidden text-xs font-medium md:flex md:items-center md:self-stretch md:border-l md:border-slate-300 md:pl-3 ${due ? TONE_CLASS[due.tone] : ''}`}>{due?.text}</span>
                       ) : (
-                        <div key={c} className="hidden md:block" onClick={e => e.stopPropagation()}>
+                        <div key={c} className="hidden md:flex md:items-center md:self-stretch md:border-l md:border-slate-300 md:pl-3" onClick={e => e.stopPropagation()}>
                           {t.priority ? <Pill {...PRIORITY_META[t.priority]} /> : (
                             <select value="" onChange={async e => { if (e.target.value) { await updateTask(db, t.id, { priority: e.target.value as Priority }); reload() } }}
                               className="w-full cursor-pointer rounded-lg border border-dashed border-slate-300 bg-transparent px-1 py-0.5 text-[11px] text-slate-400 outline-none hover:border-slate-400">
@@ -169,7 +169,7 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
                   )
                 })}
                 {g.done ? (g.items.length === 0 && <p className="px-2 py-2 text-sm text-slate-400">Tasks you tick off appear here.</p>) : (
-                <div style={gridVars} className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-2 py-2 ${GRID}`}>
+                <div style={gridVars} className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-slate-300 px-2 py-2 md:gap-x-0 ${GRID}`}>
                   <div className="flex min-w-0 items-center gap-2.5">
                     <Plus size={16} className="shrink-0 text-red-500" />
                     <input
@@ -187,18 +187,19 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
                     )}
                   </div>
                   {order.map(c => c === 'assignee' ? (
+                    <div key={c} className="hidden md:flex md:items-center md:self-stretch md:border-l md:border-slate-300 md:pl-3">
                     <select
-                      key={c}
                       value={key in whos ? whos[key] : me.id}
                       onChange={e => setWhos({ ...whos, [key]: e.target.value })}
                       title="Assignee (defaults to you)"
-                      className="hidden w-full rounded-lg border border-slate-300 bg-white px-1 py-1 text-[11px] outline-none md:block"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-1 py-1 text-[11px] outline-none"
                     >
                       <option value="">Unassigned</option>
                       {team.map(m => <option key={m.id} value={m.id}>{m.id === me.id ? `${m.name} (me)` : m.name}</option>)}
                     </select>
+                    </div>
                   ) : c === 'due' ? (
-                    <div key={c}>
+                    <div key={c} className="md:self-stretch md:border-l md:border-slate-300 md:pl-3">
                       <input
                         type="date"
                         value={dues[key] ?? ''}
@@ -214,18 +215,19 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
                       {missing === key && <span className="text-[11px] font-semibold text-red-600">Pick a due date</span>}
                     </div>
                   ) : (
+                    <div key={c} className="hidden md:flex md:items-center md:self-stretch md:border-l md:border-slate-300 md:pl-3">
                     <select
-                      key={c}
                       value={prios[key] ?? ''}
                       onChange={e => setPrios({ ...prios, [key]: e.target.value })}
                       title="Priority (optional)"
-                      className="hidden w-full rounded-lg border border-slate-300 bg-white px-1 py-1 text-[11px] outline-none md:block"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-1 py-1 text-[11px] outline-none"
                     >
                       <option value="">Priority</option>
                       <option value="low">Low</option>
                       <option value="medium">Medium</option>
                       <option value="high">High</option>
                     </select>
+                    </div>
                   ))}
                 </div>)}
               </div>
