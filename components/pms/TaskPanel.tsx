@@ -21,6 +21,9 @@ export function TaskPanel() {
   const [comments, setComments] = useState<Comment[]>([])
   const [sections, setSections] = useState<Section[]>([])
   const [followers, setFollowers] = useState<string[]>([])
+  const [newWho, setNewWho] = useState<string>(me.id)
+  const [newCollabs, setNewCollabs] = useState<string[]>([])
+  const [subF, setSubF] = useState<Record<string, string[]>>({})
   const [title, setTitle] = useState('')
   const [desc, setDesc] = useState('')
   const [newSub, setNewSub] = useState('')
@@ -76,14 +79,51 @@ export function TaskPanel() {
     }
   }
 
+  const subIds = subs.map(x => x.id).join(',')
+  useEffect(() => {
+    if (!subIds) { setSubF({}); return }
+    db.from('pms_task_followers').select('task_id,user_id').in('task_id', subIds.split(',')).then(({ data }: { data: { task_id: string; user_id: string }[] | null }) => {
+      const m: Record<string, string[]> = {}
+      for (const r of data ?? []) (m[r.task_id] ??= []).push(r.user_id)
+      setSubF(m)
+    })
+  }, [subIds, db])
+
   const addSub = async () => {
     const t = newSub.trim()
     if (!t || !task) return
-    setNewSub('')
-    await createTask(db, { title: t, parent_id: task.id, project_id: task.project_id, section_id: task.section_id, position: nextPosition(subs) }, me.id)
+    const who = newWho, collabs = newCollabs
+    setNewSub(''); setNewCollabs([]); setNewWho(me.id)
+    const created = await createTask(db, { title: t, parent_id: task.id, project_id: task.project_id, section_id: task.section_id, assignee_id: who || null, position: nextPosition(subs) }, me.id)
+    if (created) {
+      await addFollowers(db, created.id, collabs, me.id)
+      if (who) await notify(db, { user_id: who, actor_id: me.id, task_id: created.id, type: 'assigned', message: `${me.name} assigned you "${t}"` })
+      for (const uid of collabs) if (uid !== who) await notify(db, { user_id: uid, actor_id: me.id, task_id: created.id, type: 'comment', message: `${me.name} added you as a collaborator on "${t}"` })
+    }
     setSubs(await fetchSubtasks(db, task.id))
     bump()
   }
+
+  const setSubWho = async (sb: Task, who: string) => {
+    setSubs(subs.map(x => x.id === sb.id ? { ...x, assignee_id: who || null } : x))
+    await updateTask(db, sb.id, { assignee_id: who || null })
+    if (who) {
+      await addFollowers(db, sb.id, [who], me.id)
+      await notify(db, { user_id: who, actor_id: me.id, task_id: sb.id, type: 'assigned', message: `${me.name} assigned you "${sb.title}"` })
+    }
+    bump()
+  }
+  const addSubCollab = async (sb: Task, uid: string) => {
+    if (!uid) return
+    setSubF({ ...subF, [sb.id]: [...(subF[sb.id] ?? []), uid] })
+    await addFollowers(db, sb.id, [uid], me.id)
+    await notify(db, { user_id: uid, actor_id: me.id, task_id: sb.id, type: 'comment', message: `${me.name} added you as a collaborator on "${sb.title}"` })
+  }
+  const removeSubCollab = async (sb: Task, uid: string) => {
+    setSubF({ ...subF, [sb.id]: (subF[sb.id] ?? []).filter(x => x !== uid) })
+    await removeFollower(db, sb.id, uid)
+  }
+  const first = (id: string) => team.find(m => m.id === id)?.name.split(' ')[0] ?? '?'
 
   const toggleSub = async (s: Task) => {
     setSubs(subs.map(x => x.id === s.id ? { ...x, completed: !x.completed } : x))
@@ -324,17 +364,34 @@ export function TaskPanel() {
                   )}
                   <div className="divide-y divide-slate-100">
                     {subs.map(sb => (
-                      <div key={sb.id} className="group flex items-center gap-3 py-2">
-                        <CheckCircle done={sb.completed} onToggle={() => toggleSub(sb)} size={20} />
-                        <input
-                          defaultValue={sb.title}
-                          onBlur={e => e.target.value.trim() && e.target.value !== sb.title && updateTask(db, sb.id, { title: e.target.value.trim() })}
-                          className={`flex-1 rounded bg-transparent px-1 py-1 text-sm font-medium outline-none focus:bg-slate-50 ${sb.completed ? 'text-slate-500 line-through' : 'text-slate-800'}`}
-                        />
-                        <button
-                          onClick={async () => { await db.from('pms_tasks').delete().eq('id', sb.id); setSubs(subs.filter(x => x.id !== sb.id)); bump() }}
-                          className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Remove subtask"
-                        ><X size={15} /></button>
+                      <div key={sb.id} className="group py-2">
+                        <div className="flex items-center gap-3">
+                          <CheckCircle done={sb.completed} onToggle={() => toggleSub(sb)} size={20} />
+                          <input
+                            defaultValue={sb.title}
+                            onBlur={e => e.target.value.trim() && e.target.value !== sb.title && updateTask(db, sb.id, { title: e.target.value.trim() })}
+                            className={`flex-1 rounded bg-transparent px-1 py-1 text-sm font-medium outline-none focus:bg-slate-50 ${sb.completed ? 'text-slate-500 line-through' : 'text-slate-800'}`}
+                          />
+                          <button
+                            onClick={async () => { await db.from('pms_tasks').delete().eq('id', sb.id); setSubs(subs.filter(x => x.id !== sb.id)); bump() }}
+                            className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Remove subtask"
+                          ><X size={15} /></button>
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-8">
+                          <select value={sb.assignee_id ?? ''} onChange={e => setSubWho(sb, e.target.value)} title="Assignee" className="rounded-lg border border-slate-300 bg-white px-1.5 py-0.5 text-[11px] outline-none">
+                            <option value="">Unassigned</option>
+                            {team.map(m => <option key={m.id} value={m.id}>{m.id === me.id ? `${m.name} (me)` : m.name}</option>)}
+                          </select>
+                          {(subF[sb.id] ?? []).filter(uid => uid !== sb.assignee_id).map(uid => (
+                            <span key={uid} className="flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                              {first(uid)}<button onClick={() => removeSubCollab(sb, uid)} className="text-slate-400 hover:text-red-600" aria-label="Remove collaborator"><X size={11} /></button>
+                            </span>
+                          ))}
+                          <select value="" onChange={e => addSubCollab(sb, e.target.value)} title="Add collaborator" className="rounded-lg border border-dashed border-slate-300 bg-transparent px-1.5 py-0.5 text-[11px] text-slate-500 outline-none">
+                            <option value="">+ Collaborator</option>
+                            {team.filter(m => !(subF[sb.id] ?? []).includes(m.id) && m.id !== sb.assignee_id).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                          </select>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -348,6 +405,24 @@ export function TaskPanel() {
                     />
                     <button onClick={addSub} disabled={!newSub.trim()} className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white disabled:opacity-30" aria-label="Add subtask"><Plus size={18} /></button>
                   </div>
+                  {newSub.trim() && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] font-semibold text-slate-500">Assign to</span>
+                      <select value={newWho} onChange={e => setNewWho(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-1.5 py-1 text-xs outline-none">
+                        <option value="">Unassigned</option>
+                        {team.map(m => <option key={m.id} value={m.id}>{m.id === me.id ? `${m.name} (me)` : m.name}</option>)}
+                      </select>
+                      {newCollabs.map(uid => (
+                        <span key={uid} className="flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                          {first(uid)}<button onClick={() => setNewCollabs(newCollabs.filter(x => x !== uid))} className="text-slate-400 hover:text-red-600" aria-label="Remove collaborator"><X size={11} /></button>
+                        </span>
+                      ))}
+                      <select value="" onChange={e => e.target.value && setNewCollabs([...newCollabs, e.target.value])} className="rounded-lg border border-dashed border-slate-300 bg-transparent px-1.5 py-1 text-xs text-slate-500 outline-none">
+                        <option value="">+ Collaborator</option>
+                        {team.filter(m => !newCollabs.includes(m.id) && m.id !== newWho).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                      </select>
+                    </div>
+                  )}
                 </section>
               )}
 
