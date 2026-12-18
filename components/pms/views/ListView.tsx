@@ -11,7 +11,7 @@ import { usePms } from '../PmsContext'
 import { Avatar, CheckCircle, Pill } from '../Bits'
 
 export function ListView({ project, sections, tasks, reload }: { project: Project; sections: Section[]; tasks: Task[]; reload: () => void }) {
-  const { me, member, openTask, bump } = usePms()
+  const { me, team, member, openTask, bump } = usePms()
   const db = useMemo(() => createClient(), [])
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [drafts, setDrafts] = useState<Record<string, string>>({})
@@ -19,6 +19,7 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
   const [dues, setDues] = useState<Record<string, string>>({})
   const [missing, setMissing] = useState<string | null>(null)
   const [prios, setPrios] = useState<Record<string, string>>({})
+  const [whos, setWhos] = useState<Record<string, string>>({})
   const tops = tasks.filter(t => !t.parent_id)
 
   // Column order is remembered per person, per project (this browser).
@@ -70,7 +71,11 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
     setDues({ ...dues, [key]: '' })
     setPrios({ ...prios, [key]: '' })
     setMissing(null)
-    await createTask(db, { title, project_id: project.id, section_id: sectionId, due_date, priority, position: nextPosition(items) }, me.id)
+    const assignee_id = (key in whos ? whos[key] : me.id) || null
+    await createTask(db, { title, project_id: project.id, section_id: sectionId, assignee_id, due_date, priority, position: nextPosition(items) }, me.id)
+    if (assignee_id && assignee_id !== me.id) {
+      await db.from('pms_notifications').insert({ user_id: assignee_id, actor_id: me.id, type: 'assigned', message: `${me.name} assigned you "${title}"` })
+    }
     reload(); bump()
   }
 
@@ -181,7 +186,18 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
                       </>
                     )}
                   </div>
-                  {order.map(c => c === 'assignee' ? <div key={c} className="hidden md:block" /> : c === 'due' ? (
+                  {order.map(c => c === 'assignee' ? (
+                    <select
+                      key={c}
+                      value={key in whos ? whos[key] : me.id}
+                      onChange={e => setWhos({ ...whos, [key]: e.target.value })}
+                      title="Assignee (defaults to you)"
+                      className="hidden w-full rounded-lg border border-slate-300 bg-white px-1 py-1 text-[11px] outline-none md:block"
+                    >
+                      <option value="">Unassigned</option>
+                      {team.map(m => <option key={m.id} value={m.id}>{m.id === me.id ? `${m.name} (me)` : m.name}</option>)}
+                    </select>
+                  ) : c === 'due' ? (
                     <div key={c}>
                       <input
                         type="date"

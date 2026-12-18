@@ -67,7 +67,7 @@ export function BoardView({ project, sections, tasks, reload }: { project: Proje
       <div className="flex gap-4 overflow-x-auto px-4 pb-24 pt-2 md:px-8">
         {cols.map(c => (
           <Column key={c.id ?? 'none'} id={c.id} name={c.name} tasks={all.filter(t => (c.id ? t.section_id === c.id : !t.section_id)).sort((a, b) => a.position - b.position)}
-            onAdd={async (title, due_date) => { await createTask(db, { title, project_id: project.id, section_id: c.id, due_date, position: nextPosition(all.filter(t => t.section_id === c.id)) }, me.id); reload(); bump() }} />
+            onAdd={async (title, due_date, assignee_id) => { await createTask(db, { title, project_id: project.id, section_id: c.id, due_date, assignee_id: assignee_id || null, position: nextPosition(all.filter(t => t.section_id === c.id)) }, me.id); if (assignee_id && assignee_id !== me.id) await db.from('pms_notifications').insert({ user_id: assignee_id, actor_id: me.id, type: 'assigned', message: `${me.name} assigned you "${title}"` }); reload(); bump() }} />
         ))}
         <div className="w-72 shrink-0">
           <input value={newSection} onChange={e => setNewSection(e.target.value)} onKeyDown={e => e.key === 'Enter' && addSection()} placeholder="+ Add section"
@@ -79,16 +79,18 @@ export function BoardView({ project, sections, tasks, reload }: { project: Proje
   )
 }
 
-function Column({ id, name, tasks, onAdd }: { id: string | null; name: string; tasks: Task[]; onAdd: (t: string, due: string) => void }) {
+function Column({ id, name, tasks, onAdd }: { id: string | null; name: string; tasks: Task[]; onAdd: (t: string, due: string, assignee: string) => void }) {
+  const { me, team } = usePms()
   const { setNodeRef, isOver } = useDroppable({ id: `col:${id ?? 'none'}` })
   const [draft, setDraft] = useState('')
   const [due, setDue] = useState('')
   const [missing, setMissing] = useState(false)
+  const [who, setWho] = useState<string | null>(null)
   const submit = (dueOverride?: string) => {
     const d = dueOverride || due
     if (!draft.trim()) return
     if (!d) { setMissing(true); return }
-    onAdd(draft.trim(), d); setDraft(''); setDue(''); setMissing(false)
+    onAdd(draft.trim(), d, who ?? me.id); setDraft(''); setDue(''); setMissing(false); setWho(null)
   }
   return (
     <div ref={setNodeRef} className={`flex w-72 shrink-0 flex-col rounded-2xl p-2 transition-colors ${isOver ? 'bg-red-100/80' : 'bg-slate-200/80'}`}>
@@ -107,7 +109,11 @@ function Column({ id, name, tasks, onAdd }: { id: string | null; name: string; t
             placeholder="Add task" className="w-full bg-transparent text-sm outline-none placeholder:text-slate-500" />
         </div>
         {draft.trim() && (
-          <div className="mt-1.5 flex items-center gap-2 pl-6">
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 pl-6">
+            <select value={who ?? me.id} onChange={e => setWho(e.target.value)} title="Assignee (defaults to you)" className="max-w-[9rem] rounded-lg border border-slate-300 bg-white px-1 py-1 text-xs outline-none">
+              <option value="">Unassigned</option>
+              {team.map(m => <option key={m.id} value={m.id}>{m.id === me.id ? `${m.name} (me)` : m.name}</option>)}
+            </select>
             <input type="date" value={due} onChange={e => { setDue(e.target.value); setMissing(false); if (e.target.value >= '2000-01-01') submit(e.target.value) }} onKeyDown={e => e.key === 'Enter' && submit()}
               title="Due date (required)" className={`rounded-lg border bg-white px-2 py-1 text-xs outline-none ${missing ? 'border-red-500 ring-2 ring-red-100' : 'border-slate-300'}`} />
             <button onClick={() => submit()} className="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-bold text-white">Add</button>
