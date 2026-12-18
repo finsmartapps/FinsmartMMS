@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight, ListChecks, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { createTask, nextPosition, updateTask } from '@/lib/pms/data'
 import { PRIORITY_META } from '@/lib/pms/types'
-import type { Project, Section, Task } from '@/lib/pms/types'
+import type { Priority, Project, Section, Task } from '@/lib/pms/types'
 import { dueLabel, TONE_CLASS } from '@/lib/pms/ui'
 import { usePms } from '../PmsContext'
 import { Avatar, CheckCircle, Pill } from '../Bits'
@@ -18,6 +18,7 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
   const [newSection, setNewSection] = useState('')
   const [dues, setDues] = useState<Record<string, string>>({})
   const [missing, setMissing] = useState<string | null>(null)
+  const [prios, setPrios] = useState<Record<string, string>>({})
   const tops = tasks.filter(t => !t.parent_id)
   const subCount = (id: string) => {
     const s = tasks.filter(t => t.parent_id === id)
@@ -41,9 +42,11 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
     const due_date = dueOverride || dues[key]
     if (!due_date) { setMissing(key); return }
     setDrafts({ ...drafts, [key]: '' })
+    const priority = (prios[key] || null) as Priority | null
     setDues({ ...dues, [key]: '' })
+    setPrios({ ...prios, [key]: '' })
     setMissing(null)
-    await createTask(db, { title, project_id: project.id, section_id: sectionId, due_date, position: nextPosition(items) }, me.id)
+    await createTask(db, { title, project_id: project.id, section_id: sectionId, due_date, priority, position: nextPosition(items) }, me.id)
     reload(); bump()
   }
 
@@ -109,40 +112,66 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
                         <span className="truncate text-xs text-slate-600">{member(t.assignee_id)?.name}</span>
                       </div>
                       <span className={`hidden text-xs font-medium md:block ${due ? TONE_CLASS[due.tone] : ''}`}>{due?.text}</span>
-                      <div className="hidden md:block">{t.priority && <Pill {...PRIORITY_META[t.priority]} />}</div>
+                      <div className="hidden md:block" onClick={e => e.stopPropagation()}>
+                        {t.priority ? <Pill {...PRIORITY_META[t.priority]} /> : (
+                          <select value="" onChange={async e => { if (e.target.value) { await updateTask(db, t.id, { priority: e.target.value as Priority }); reload() } }}
+                            className="w-full cursor-pointer rounded-lg border border-dashed border-slate-300 bg-transparent px-1 py-0.5 text-[11px] text-slate-400 outline-none hover:border-slate-400">
+                            <option value="">+ Priority</option>
+                            <option value="low">Low</option>
+                            <option value="medium">Medium</option>
+                            <option value="high">High</option>
+                          </select>
+                        )}
+                      </div>
                       <div className="md:hidden"><Avatar m={member(t.assignee_id)} size={22} /></div>
                     </div>
                   )
                 })}
                 {g.done ? (g.items.length === 0 && <p className="px-2 py-2 text-sm text-slate-400">Tasks you tick off appear here.</p>) : (
-                <div className="flex items-center gap-2.5 px-2 py-2">
-                  <Plus size={16} className="text-red-500" />
-                  <input
-                    value={drafts[key] ?? ''}
-                    onChange={e => setDrafts({ ...drafts, [key]: e.target.value })}
-                    onKeyDown={e => e.key === 'Enter' && add(g.id, g.items)}
-                    placeholder="Add task…"
-                    className="w-full bg-transparent text-sm font-medium outline-none placeholder:font-semibold placeholder:text-red-500/80"
-                  />
-                  <input
-                    type="date"
-                    value={dues[key] ?? ''}
-                    onChange={e => {
-                      const v = e.target.value
-                      setDues({ ...dues, [key]: v }); setMissing(null)
-                      if (v >= '2000-01-01' && (drafts[key] ?? '').trim()) add(g.id, g.items, v)
-                    }}
-                    onKeyDown={e => e.key === 'Enter' && add(g.id, g.items)}
-                    title="Due date (required)"
-                    className={`shrink-0 rounded-lg border px-2 py-1 text-xs outline-none ${missing === key ? 'border-red-500 ring-2 ring-red-100' : 'border-slate-300'}`}
-                  />
-                  {missing === key && <span className="shrink-0 text-xs font-semibold text-red-600">Pick a due date</span>}
-                  {(drafts[key] ?? '').trim() && (
-                    <>
-                      <span className="hidden shrink-0 text-xs text-slate-500 md:inline">Press Enter ↵ or</span>
-                      <button onClick={() => add(g.id, g.items)} className="shrink-0 rounded-lg bg-red-600 px-3 py-1 text-xs font-bold text-white hover:bg-red-700">Add task</button>
-                    </>
-                  )}
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-2 py-2 md:grid-cols-[minmax(0,1fr)_150px_110px_90px]">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <Plus size={16} className="shrink-0 text-red-500" />
+                    <input
+                      value={drafts[key] ?? ''}
+                      onChange={e => setDrafts({ ...drafts, [key]: e.target.value })}
+                      onKeyDown={e => e.key === 'Enter' && add(g.id, g.items)}
+                      placeholder="Add task…"
+                      className="w-full min-w-0 bg-transparent text-sm font-medium outline-none placeholder:font-semibold placeholder:text-red-500/80"
+                    />
+                    {(drafts[key] ?? '').trim() && (
+                      <>
+                        <span className="hidden shrink-0 text-xs text-slate-500 lg:inline">Enter ↵ or</span>
+                        <button onClick={() => add(g.id, g.items)} className="shrink-0 rounded-lg bg-red-600 px-3 py-1 text-xs font-bold text-white hover:bg-red-700">Add task</button>
+                      </>
+                    )}
+                  </div>
+                  <div className="hidden md:block" />
+                  <div>
+                    <input
+                      type="date"
+                      value={dues[key] ?? ''}
+                      onChange={e => {
+                        const v = e.target.value
+                        setDues({ ...dues, [key]: v }); setMissing(null)
+                        if (v >= '2000-01-01' && (drafts[key] ?? '').trim()) add(g.id, g.items, v)
+                      }}
+                      onKeyDown={e => e.key === 'Enter' && add(g.id, g.items)}
+                      title="Due date (required)"
+                      className={`w-full rounded-lg border px-1 py-1 text-[11px] outline-none ${missing === key ? 'border-red-500 ring-2 ring-red-100' : 'border-slate-300'}`}
+                    />
+                    {missing === key && <span className="text-[11px] font-semibold text-red-600">Pick a due date</span>}
+                  </div>
+                  <select
+                    value={prios[key] ?? ''}
+                    onChange={e => setPrios({ ...prios, [key]: e.target.value })}
+                    title="Priority (optional)"
+                    className="hidden w-full rounded-lg border border-slate-300 bg-white px-1 py-1 text-[11px] outline-none md:block"
+                  >
+                    <option value="">Priority</option>
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                  </select>
                 </div>)}
               </div>
             )}
