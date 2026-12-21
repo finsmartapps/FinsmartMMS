@@ -122,3 +122,10 @@ body {
   border-radius: 10px !important;
   box-shadow: 0 4px 16px rgba(0,0,0,0.08) !important;
 }
+
+/* Always-visible horizontal scrollbar for wide PMS tables */
+.pms-hscroll { padding-bottom: 2px; }
+.pms-hscroll::-webkit-scrollbar { height: 14px; }
+.pms-hscroll::-webkit-scrollbar-track { background: #E2E8F0; border-radius: 999px; }
+.pms-hscroll::-webkit-scrollbar-thumb { background: #64748B; border-radius: 999px; border: 3px solid #E2E8F0; }
+.pms-hscroll::-webkit-scrollbar-thumb:hover { background: #334155; }

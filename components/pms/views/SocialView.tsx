@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { addDays, format, parseISO, differenceInCalendarDays } from 'date-fns'
 import { Bookmark, Check, CalendarPlus, Globe, Heart, MessageCircle, MoreHorizontal, Repeat2, Send, Share2, ThumbsUp, ChevronLeft, ChevronRight, Eye, ExternalLink, Loader2, Plus, Trash2, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -235,6 +235,38 @@ function nextWeekdays(n: number, from = new Date()): string[] {
 
 const cell = 'w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 text-sm outline-none hover:border-slate-200 focus:border-red-300 focus:bg-white focus:ring-2 focus:ring-red-100'
 
+// Horizontal scroller with an always-visible bar and a "more columns" hint, so people notice hidden columns on the right.
+function HScroll({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState(false)
+  const [back, setBack] = useState(false)
+  const check = useCallback(() => {
+    const el = ref.current
+    if (!el) return
+    setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 8)
+    setBack(el.scrollLeft > 8)
+  }, [])
+  useEffect(() => {
+    check()
+    window.addEventListener('resize', check)
+    const t = setTimeout(check, 600)
+    return () => { window.removeEventListener('resize', check); clearTimeout(t) }
+  }, [check])
+  const go = (d: number) => ref.current?.scrollBy({ left: d * 520, behavior: 'smooth' })
+  return (
+    <div className="relative mt-3">
+      <div ref={ref} onScroll={check} className="pms-hscroll overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">{children}</div>
+      {more && (
+        <>
+          <div className="pointer-events-none absolute right-0 top-0 h-full w-16 rounded-r-xl bg-gradient-to-l from-slate-400/30 to-transparent" />
+          <button onClick={() => go(1)} className="absolute right-2 top-2 z-10 flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-bold text-white shadow-lg hover:bg-slate-700">More columns <ChevronRight size={14} /></button>
+        </>
+      )}
+      {back && <button onClick={() => go(-1)} className="absolute left-2 top-2 z-10 flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-bold text-white shadow-lg hover:bg-slate-700"><ChevronLeft size={14} /> Back</button>}
+    </div>
+  )
+}
+
 export function SocialView({ project }: { project: Project }) {
   const { me, team, member } = usePms()
   const db = useMemo(() => createClient(), [])
@@ -387,7 +419,7 @@ export function SocialView({ project }: { project: Project }) {
         </div>
       </div>
 
-      <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+      <HScroll>
         <table className="w-full min-w-[1450px] table-fixed text-left">
           <thead>
             <tr className="bg-slate-100 text-xs font-bold uppercase tracking-wide text-slate-600">
@@ -485,7 +517,7 @@ export function SocialView({ project }: { project: Project }) {
             )}
           </tbody>
         </table>
-      </div>
+      </HScroll>
       {previewIdx !== null && <PreviewModal posts={shown} index={previewIdx} setIndex={setPreviewIdx} project={project} onClose={() => setPreviewIdx(null)} />}
     </div>
   )
