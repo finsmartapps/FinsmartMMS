@@ -12,11 +12,13 @@ const transporter = nodemailer.createTransport({
 
 export async function sendEmail({
   to,
+  cc,
   subject,
   html,
   text,
 }: {
   to: string | string[]
+  cc?: string | string[]
   subject: string
   html: string
   text?: string
@@ -24,6 +26,7 @@ export async function sendEmail({
   return transporter.sendMail({
     from: process.env.SMTP_FROM,
     to: Array.isArray(to) ? to.join(', ') : to,
+    cc,
     subject,
     html,
     text,
