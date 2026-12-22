@@ -15,9 +15,12 @@ function b64url(s: string | Buffer): string {
   return Buffer.from(s).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')
 }
 
-export async function accessToken(scope = 'https://www.googleapis.com/auth/webmasters.readonly'): Promise<string> {
-  const email = process.env.GSC_CLIENT_EMAIL!
-  const key = process.env.GSC_PRIVATE_KEY!.replace(/\\n/g, '\n')
+export async function accessToken(
+  scope = 'https://www.googleapis.com/auth/webmasters.readonly',
+  email = process.env.GSC_CLIENT_EMAIL!,
+  privateKey = process.env.GSC_PRIVATE_KEY!,
+): Promise<string> {
+  const key = privateKey.replace(/\\n/g, '\n')
   const now = Math.floor(Date.now() / 1000)
   const header = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))
   const claims = b64url(JSON.stringify({

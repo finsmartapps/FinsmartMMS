@@ -9,7 +9,7 @@ import { fetchReportData } from '@/lib/meetings-report'
 //
 // Environment variables:
 //   HUBSPOT_TOKEN                       read-only HubSpot key; also needs the emails read scope
-//   GSC_CLIENT_EMAIL, GSC_PRIVATE_KEY   Google service account; the tracker folder must be shared with it (Viewer)
+//   DRIVE_SERVICE_ACCOUNT_JSON          Google service account key file (whole JSON); share the tracker folder with it (Viewer)
 //   ACTIVITY_REPORT_TO_PIYUSH, ACTIVITY_REPORT_TO_NATHAN   recipients. A rep with no address is skipped.
 //   ACTIVITY_REPORT_CC                  optional, comma separated
 //   ACTIVITY_REPORT_ALERT_TO            optional, told when a report could not be made

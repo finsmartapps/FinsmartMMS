@@ -104,9 +104,25 @@ export const workbookName = (day: string) => {
   return `Sales Activity Tracker - ${p('month')} ${p('year')}.xlsx`
 }
 
+/** The Google service account that can read the tracker folder. The variable holds its whole JSON key file. */
+function driveRobot(): { client_email: string; private_key: string } {
+  const raw = process.env.DRIVE_SERVICE_ACCOUNT_JSON
+  if (!raw) throw new Error('DRIVE_SERVICE_ACCOUNT_JSON is not set')
+  let robot: { client_email?: string; private_key?: string }
+  try {
+    robot = JSON.parse(raw)
+  } catch {
+    // The parser's own message can quote the key, so it is not passed on.
+    throw new Error('DRIVE_SERVICE_ACCOUNT_JSON is not valid JSON; paste the whole key file')
+  }
+  if (!robot.client_email || !robot.private_key) throw new Error('DRIVE_SERVICE_ACCOUNT_JSON has no client_email or private_key')
+  return { client_email: robot.client_email, private_key: robot.private_key }
+}
+
 export async function downloadWorkbook(day: string): Promise<XLSX.WorkBook> {
   const name = workbookName(day)
-  const headers = { Authorization: `Bearer ${await accessToken('https://www.googleapis.com/auth/drive.readonly')}` }
+  const robot = driveRobot()
+  const headers = { Authorization: `Bearer ${await accessToken('https://www.googleapis.com/auth/drive.readonly', robot.client_email, robot.private_key)}` }
   const get = async (path: string) => {
     const res = await fetch(`https://www.googleapis.com/drive/v3/files${path}`, { headers, cache: 'no-store', signal: AbortSignal.timeout(20_000) })
     if (!res.ok) throw new Error(`Google Drive returned ${res.status}: ${(await res.text()).slice(0, 400)}`)
@@ -117,7 +133,7 @@ export async function downloadWorkbook(day: string): Promise<XLSX.WorkBook> {
     supportsAllDrives: 'true', includeItemsFromAllDrives: 'true',
   })
   const { files } = (await (await get(`?${query}`)).json()) as { files: { id: string }[] }
-  if (!files.length) throw new Error(`"${name}" was not found. Its folder must be shared (Viewer) with ${process.env.GSC_CLIENT_EMAIL}`)
+  if (!files.length) throw new Error(`"${name}" was not found. Its folder must be shared (Viewer) with ${robot.client_email}`)
   if (files.length > 1) throw new Error(`More than one file is named "${name}"; keep only one`)
   const bytes = await (await get(`/${files[0].id}?alt=media&supportsAllDrives=true`)).arrayBuffer()
   return XLSX.read(bytes, { type: 'array', cellFormula: true })
