@@ -11,6 +11,10 @@
     {
       "path": "/api/reports/daily-meetings",
       "schedule": "30 3 * * *"
+    },
+    {
+      "path": "/api/reports/activity",
+      "schedule": "0 4 * * 1-5"
     }
   ]
 }

@@ -19,7 +19,7 @@ export type ReportData = {
 const TEAM_DOMAINS = ['finsmartaccounting.com', 'finsmartaccounting.net']
 const FREE_MAIL = ['gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'aol.com', 'icloud.com', 'live.com', 'msn.com']
 // Matched against the lower-cased title. Same group/vendor list as the sales tracker, plus Maanoj's own links.
-const EXCLUDED_TITLES = [
+export const EXCLUDED_TITLES = [
   'connect with maanoj', 'smart outsourcing talk',
   'team huddle', 'chapter meeting', 'daily sales huddle', 'reevo',
 ]
@@ -33,12 +33,12 @@ export function monthStartIST(now: Date): Date {
   return new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), 1) - IST_OFFSET)
 }
 
-const domainOf = (email: string) => (email.split('@')[1] ?? '').toLowerCase()
-const isTeam = (c: Contact) => TEAM_DOMAINS.includes(domainOf(c.email))
+export const domainOf = (email: string) => (email.split('@')[1] ?? '').toLowerCase()
+export const isTeam = (c: Contact) => TEAM_DOMAINS.includes(domainOf(c.email))
 
 // ---------------------------------------------------------------- HubSpot
 
-async function hubspot<T>(token: string, path: string, body?: unknown): Promise<T> {
+export async function hubspot<T>(token: string, path: string, body?: unknown): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(`https://api.hubapi.com${path}`, {
       method: body ? 'POST' : 'GET',
@@ -56,8 +56,8 @@ async function hubspot<T>(token: string, path: string, body?: unknown): Promise<
   }
 }
 
-type Props = Record<string, string | null>
-type Page = { results: { id: string; properties: Props }[]; paging?: { next?: { after: string } } }
+export type Props = Record<string, string | null>
+export type Page = { results: { id: string; properties: Props }[]; paging?: { next?: { after: string } } }
 
 function chunk<T>(list: T[], size: number): T[][] {
   const out: T[][] = []
@@ -76,8 +76,8 @@ async function batchRead(token: string, type: string, ids: string[], properties:
   return out
 }
 
-export async function fetchReportData(token: string, now: Date): Promise<ReportData> {
-  const from = String(monthStartIST(now).getTime())
+export async function fetchReportData(token: string, now: Date, since = monthStartIST(now)): Promise<ReportData> {
+  const from = String(since.getTime())
   const meetings: Meeting[] = []
   let after: string | undefined
   do {
@@ -152,9 +152,9 @@ export async function fetchReportData(token: string, now: Date): Promise<ReportD
 
 // ---------------------------------------------------------------- report
 
-const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+export const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 
-function format(d: Date, timeZone: string, options: Intl.DateTimeFormatOptions) {
+export function format(d: Date, timeZone: string, options: Intl.DateTimeFormatOptions) {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone, ...options }).formatToParts(d)
   return (type: string) => parts.find(p => p.type === type)?.value ?? ''
 }
@@ -162,7 +162,7 @@ function dayLabel(d: Date, withYear = false) {
   const p = format(d, 'Asia/Kolkata', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })
   return `${p('weekday')}, ${p('day')} ${p('month')}${withYear ? ` ${p('year')}` : ''}`
 }
-function timeLabel(d: Date, timeZone: string) {
+export function timeLabel(d: Date, timeZone: string) {
   const p = format(d, timeZone, { hour: '2-digit', minute: '2-digit', hour12: true })
   return `${p('hour')}:${p('minute')} ${p('dayPeriod')}`
 }
