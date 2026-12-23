@@ -39,7 +39,18 @@ export async function GET(req: NextRequest) {
     .order('next_action_date', { ascending: true })
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  const due = (dueRaw ?? []) as unknown as DueRow[]
+  // Email follow-ups (touch 2/3, mark cold) are automatic: drafts go to the approval queue, so they are counted, not listed.
+  const isAuto = (r: DueRow) => /^(follow-up email|mark cold)/i.test(r.next_action ?? '')
+  const due = ((dueRaw ?? []) as unknown as DueRow[]).filter(r => !isAuto(r))
+
+  // Drafts (any touch) waiting for approval, counted per contact owner
+  const { data: pend } = await db.from('abm_drafts').select('contact_id').eq('status', 'pending_approval').eq('channel', 'email')
+  const pendIds = (pend ?? []).map((d: { contact_id: string }) => d.contact_id)
+  const pendingByOwner = new Map<string, number>()
+  if (pendIds.length) {
+    const { data: pc } = await db.from('abm_contacts').select('id, owner_id').in('id', pendIds)
+    for (const c of (pc ?? []) as { id: string; owner_id: string | null }[]) if (c.owner_id) pendingByOwner.set(c.owner_id, (pendingByOwner.get(c.owner_id) ?? 0) + 1)
+  }
 
   // Owner emails (only active users with the module)
   const { data: profs } = await db
@@ -60,7 +71,10 @@ export async function GET(req: NextRequest) {
 
   let emailed = 0
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://finsmarthq.vercel.app'
-  for (const [ownerId, items] of byOwner) {
+  const ownerIds = new Set<string>([...byOwner.keys(), ...[...pendingByOwner.keys()].filter(id => owners.has(id))])
+  for (const ownerId of ownerIds) {
+    const items = byOwner.get(ownerId) ?? []
+    const pending = pendingByOwner.get(ownerId) ?? 0
     const owner = owners.get(ownerId)!
     const rowsHtml = items.map(r => {
       const overdue = (r.next_action_date ?? '') < today
@@ -72,10 +86,10 @@ export async function GET(req: NextRequest) {
       </tr>`
     }).join('')
 
-    const html = `
-      <div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:640px;margin:0 auto;">
-        <h2 style="font-size:17px;color:#0d9488;">Account Pursuit — ${items.length} follow-up${items.length === 1 ? '' : 's'} due</h2>
-        <p style="font-size:13px;color:#555;">Good morning ${owner.name.split(' ')[0]}, here's who to touch today.</p>
+    const approvalBlock = pending > 0
+      ? `<p style="font-size:13px;color:#222;background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:10px 12px;"><b>${pending} email draft${pending === 1 ? '' : 's'}</b> (first emails and follow-ups) waiting for your approval. <a href="${appUrl}/account-pursuit/drafts" style="color:#0d9488;font-weight:600;">Review and approve</a></p>`
+      : ''
+    const table = items.length ? `
         <table style="width:100%;border-collapse:collapse;margin-top:8px;">
           <thead><tr>
             <th style="text-align:left;padding:6px 10px;font-size:11px;color:#999;text-transform:uppercase;">Contact</th>
@@ -84,11 +98,16 @@ export async function GET(req: NextRequest) {
           </tr></thead>
           <tbody>${rowsHtml}</tbody>
         </table>
-        <p style="margin-top:16px;"><a href="${appUrl}/account-pursuit" style="background:#0d9488;color:#fff;text-decoration:none;padding:9px 16px;border-radius:8px;font-size:13px;font-weight:600;">Open Follow-ups Due</a></p>
+        <p style="margin-top:16px;"><a href="${appUrl}/account-pursuit" style="background:#0d9488;color:#fff;text-decoration:none;padding:9px 16px;border-radius:8px;font-size:13px;font-weight:600;">Open Follow-ups Due</a></p>` : ''
+    const html = `
+      <div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:640px;margin:0 auto;">
+        <h2 style="font-size:17px;color:#0d9488;">Account Pursuit daily summary</h2>
+        <p style="font-size:13px;color:#555;">Good morning ${owner.name.split(' ')[0]}.${items.length ? ` ${items.length} manual step${items.length === 1 ? '' : 's'} due today.` : ''}</p>
+        ${approvalBlock}${table}
       </div>`
 
     try {
-      await sendEmail({ to: owner.email, subject: `${items.length} Account Pursuit follow-up${items.length === 1 ? '' : 's'} due today`, html })
+      await sendEmail({ to: owner.email, subject: `Account Pursuit: ${pending ? `${pending} draft${pending === 1 ? '' : 's'} to approve` : `${items.length} step${items.length === 1 ? '' : 's'} due`}${pending && items.length ? `, ${items.length} due` : ''}`, html })
       emailed++
     } catch { /* skip failed recipient, continue */ }
   }

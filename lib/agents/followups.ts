@@ -3,7 +3,6 @@
 // unanswered for a week it marks the contact Cold so the sequence ends cleanly.
 
 import { createEmailDraft, DraftError } from './draft-service'
-import { sendEmail } from '@/lib/email'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Db = any
@@ -68,30 +67,7 @@ export async function scheduleFollowups(db: Db, opts: { max?: number } = {}): Pr
     }
   }
 
-  // one summary email per owner, only when something new needs approval
-  if (created.length) {
-    const { data: rows } = await db.from('abm_contacts').select('id, owner_id').in('id', created.map(x => x.contactId))
-    const byOwner = new Map<string, number>()
-    for (const r of rows ?? []) if (r.owner_id) byOwner.set(r.owner_id, (byOwner.get(r.owner_id) ?? 0) + 1)
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://finsmarthq.vercel.app'
-    for (const [ownerId, count] of byOwner) {
-      const { data: owner } = await db.from('profiles').select('name, email, is_active').eq('id', ownerId).single()
-      if (!owner?.email || owner.is_active === false) continue
-      const list = created.map(x => `<li style="margin:3px 0;">${x.name}${x.firm ? ` <span style="color:#888;">· ${x.firm}</span>` : ''} <span style="color:#888;">(email ${x.step})</span></li>`).join('')
-      try {
-        await sendEmail({
-          to: owner.email,
-          subject: `${count} follow-up draft${count === 1 ? '' : 's'} ready for your approval`,
-          html: `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;margin:0 auto;">
-            <h2 style="font-size:17px;color:#0d9488;">${count} follow-up draft${count === 1 ? '' : 's'} need${count === 1 ? 's' : ''} your approval</h2>
-            <p style="font-size:13px;color:#555;">These people were emailed earlier and have not replied. Nothing is sent until you approve.</p>
-            <ul style="font-size:13px;color:#222;padding-left:18px;">${list}</ul>
-            <p style="margin-top:14px;"><a href="${appUrl}/account-pursuit/drafts" style="background:#0d9488;color:#fff;text-decoration:none;padding:9px 16px;border-radius:8px;font-size:13px;font-weight:600;">Review and approve</a></p>
-          </div>`,
-        })
-      } catch { /* alert is best-effort */ }
-    }
-  }
+  // No email per run: the daily digest (cron/digest) tells each owner how many drafts wait for approval.
 
   return { created, markedCold, skipped, note: created.length ? `${created.length} follow-up draft${created.length === 1 ? '' : 's'} created` : 'no follow-ups due' }
 }
