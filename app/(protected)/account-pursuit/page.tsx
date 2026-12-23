@@ -15,6 +15,8 @@ export default function FollowUpsDuePage() {
   const [rows, setRows] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [queued, setQueued] = useState(0)
+  const [toApprove, setToApprove] = useState(0)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -25,7 +27,14 @@ export default function FollowUpsDuePage() {
       .not('next_action_date', 'is', null)
       .eq('do_not_contact', false)
       .order('next_action_date', { ascending: true })
-    setRows((data as Row[]) ?? [])
+    // Email follow-ups (touch 2/3) and the 'mark cold' step are automatic: the app writes the drafts and you approve them
+    // on the Email approvals page, so they are not manual to-dos here.
+    const all = (data as Row[]) ?? []
+    const auto = (r: Row) => /^(follow-up email|mark cold)/i.test(r.next_action ?? '')
+    setRows(all.filter(r => !auto(r)))
+    setQueued(all.filter(auto).length)
+    const { count } = await supabase.from('abm_drafts').select('id', { count: 'exact', head: true }).eq('status', 'pending_approval').gt('sequence_step', 1)
+    setToApprove(count ?? 0)
     setLoading(false)
   }, [])
 
@@ -76,6 +85,13 @@ export default function FollowUpsDuePage() {
           </p>
         </div>
       </div>
+
+      {!loading && (
+        <div className="mb-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-[12.5px] text-teal-900">
+          <b>Email follow-ups are automatic now.</b> The app writes touch 2 and touch 3 emails for people who have not replied and puts them in the approval queue. {queued} contact{queued === 1 ? ' is' : 's are'} in that sequence.{' '}
+          <a href="/account-pursuit/drafts" className="font-semibold underline">{toApprove > 0 ? `${toApprove} follow-up${toApprove === 1 ? '' : 's'} waiting for your approval` : 'Open email approvals'}</a>
+        </div>
+      )}
 
       {loading ? (
         <div className="flex items-center justify-center h-64"><Loader2 size={22} className="animate-spin text-teal-600" /></div>
