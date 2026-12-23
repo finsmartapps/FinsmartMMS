@@ -27,8 +27,8 @@ jobs:
           # 1. send a few APPROVED emails FIRST, so a slow follow-up writer can never block sending
           curl -sS --fail-with-body -m 90 -H "Authorization: Bearer $SECRET" "$BASE/api/account-pursuit/cron/send"; echo
           # 2. then queue follow-up drafts (touch 2 / 3) for people who have not replied; they wait for your approval.
-          #    Each call writes up to 2 drafts, so call it a few times. A timeout here is not an error for the run.
-          for i in 1 2 3 4; do
+          #    Each call writes 1 draft (an AI call takes ~30s), so call it a few times. A timeout here is not an error for the run.
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
             curl -sS -m 70 -H "Authorization: Bearer $SECRET" "$BASE/api/account-pursuit/cron/followups" || echo "follow-up writer call $i did not finish, will retry next run"
             echo
           done

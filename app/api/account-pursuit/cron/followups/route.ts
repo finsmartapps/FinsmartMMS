@@ -18,7 +18,7 @@ async function run(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!llmConfigured()) return NextResponse.json({ created: [], markedCold: 0, skipped: 0, note: 'no AI provider configured' })
   const db = await createAdminClient()
-  return NextResponse.json(await scheduleFollowups(db, { max: 2 }))
+  return NextResponse.json(await scheduleFollowups(db, { max: 1 }))
 }
 
 export const GET = run
