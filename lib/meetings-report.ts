@@ -59,13 +59,13 @@ export async function hubspot<T>(token: string, path: string, body?: unknown): P
 export type Props = Record<string, string | null>
 export type Page = { results: { id: string; properties: Props }[]; paging?: { next?: { after: string } } }
 
-function chunk<T>(list: T[], size: number): T[][] {
+export function chunk<T>(list: T[], size: number): T[][] {
   const out: T[][] = []
   for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size))
   return out
 }
 
-async function batchRead(token: string, type: string, ids: string[], properties: string[]) {
+export async function batchRead(token: string, type: string, ids: string[], properties: string[]) {
   const out = new Map<string, Props>()
   for (const part of chunk(ids, 100)) {
     const page = await hubspot<Page>(token, `/crm/v3/objects/${type}/batch/read`, {

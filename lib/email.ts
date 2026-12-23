@@ -16,12 +16,14 @@ export async function sendEmail({
   subject,
   html,
   text,
+  attachments,
 }: {
   to: string | string[]
   cc?: string | string[]
   subject: string
   html: string
   text?: string
+  attachments?: { filename: string; content: string; contentType?: string }[]
 }) {
   return transporter.sendMail({
     from: process.env.SMTP_FROM,
@@ -30,5 +32,6 @@ export async function sendEmail({
     subject,
     html,
     text,
+    attachments,
   })
 }

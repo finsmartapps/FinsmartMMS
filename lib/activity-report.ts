@@ -119,8 +119,8 @@ function driveRobot(): { client_email: string; private_key: string } {
   return { client_email: robot.client_email, private_key: robot.private_key }
 }
 
-export async function downloadWorkbook(day: string): Promise<XLSX.WorkBook> {
-  const name = workbookName(day)
+/** Read-only Google Drive calls as the service account. */
+export async function driveReader() {
   const robot = driveRobot()
   const headers = { Authorization: `Bearer ${await accessToken('https://www.googleapis.com/auth/drive.readonly', robot.client_email, robot.private_key)}` }
   const get = async (path: string) => {
@@ -128,12 +128,18 @@ export async function downloadWorkbook(day: string): Promise<XLSX.WorkBook> {
     if (!res.ok) throw new Error(`Google Drive returned ${res.status}: ${(await res.text()).slice(0, 400)}`)
     return res
   }
+  return { get, email: robot.client_email }
+}
+
+export async function downloadWorkbook(day: string): Promise<XLSX.WorkBook> {
+  const name = workbookName(day)
+  const { get, email } = await driveReader()
   const query = new URLSearchParams({
     q: `name = '${name}' and trashed = false`, fields: 'files(id,name)', orderBy: 'modifiedTime desc',
     supportsAllDrives: 'true', includeItemsFromAllDrives: 'true',
   })
   const { files } = (await (await get(`?${query}`)).json()) as { files: { id: string }[] }
-  if (!files.length) throw new Error(`"${name}" was not found. Its folder must be shared (Viewer) with ${robot.client_email}`)
+  if (!files.length) throw new Error(`"${name}" was not found. Its folder must be shared (Viewer) with ${email}`)
   if (files.length > 1) throw new Error(`More than one file is named "${name}"; keep only one`)
   const bytes = await (await get(`/${files[0].id}?alt=media&supportsAllDrives=true`)).arrayBuffer()
   return XLSX.read(bytes, { type: 'array', cellFormula: true })
