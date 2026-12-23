@@ -18,7 +18,8 @@ function authorized(req: NextRequest): boolean {
 async function run(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const db = await createAdminClient()
-  const result = await sendApprovedDrafts(db, { limit: 5 })
+  const all = new URL(req.url).searchParams.get('all') === '1'
+  const result = await sendApprovedDrafts(db, { limit: 5, ignoreCap: all })
   return NextResponse.json(result)
 }
 

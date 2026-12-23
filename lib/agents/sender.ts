@@ -106,7 +106,7 @@ async function deliverOne(db: Db, draft: any, settings: AbmAgentSettings, startI
   return { draftId: draft.id, status: 'sent' }
 }
 
-export async function sendApprovedDrafts(db: Db, opts: { limit?: number; draftId?: string; ignoreWindow?: boolean } = {}): Promise<SendRun> {
+export async function sendApprovedDrafts(db: Db, opts: { limit?: number; draftId?: string; ignoreWindow?: boolean; ignoreCap?: boolean } = {}): Promise<SendRun> {
   const { data: settings } = await db.from('abm_agent_settings').select('*').eq('id', 1).single()
   if (!settings) return { sent: 0, remainingToday: 0, note: 'agent settings missing, run the migration', outcomes: [] }
   if (settings.kill_switch) return { sent: 0, remainingToday: 0, note: 'kill switch is ON, nothing sends', outcomes: [] }
@@ -121,7 +121,8 @@ export async function sendApprovedDrafts(db: Db, opts: { limit?: number; draftId
   }
 
   // Warm-up: a new sending domain has no reputation, so ramp 5 -> 10 -> 15 -> up to the configured cap by week.
-  const cap = await warmupCap(db, settings.daily_cap)
+  // ignoreCap is a one-off owner override (cron/send?all=1): skips the daily/warm-up cap only. Window, kill switch, one-email-per-firm-per-day and reply/bounce checks still apply.
+  const cap = opts.ignoreCap ? 1000 : await warmupCap(db, settings.daily_cap)
   const already = await sentTodayCount(db, clock.startOfDayISO)
   const remaining = Math.max(0, cap - already)
   if (remaining === 0) return { sent: 0, remainingToday: 0, note: `daily cap of ${cap} reached${cap < settings.daily_cap ? ' (warm-up limit, it rises each week)' : ''}`, outcomes: [] }
