@@ -4,6 +4,7 @@
 // purpose: sending from the wrong provider fails SPF/DMARC and lands in spam, so it must be explicit.
 
 import nodemailer from 'nodemailer'
+import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2'
 
 export interface OutboundMail {
   to: string
@@ -18,7 +19,12 @@ export interface OutboundMail {
 // Optional Amazon SES sending: set ABM_SES_USER + ABM_SES_PASS (SES SMTP credentials) and ABM_FROM_EMAIL (a verified sender address).
 // ABM_SES_HOST defaults to the us-east-1 endpoint; use the region where SES is set up. Replies still land in the
 // ABM_SMTP_* mailbox, which the reply watcher reads, so keep those variables too.
-const sesOn = () => !!(process.env.ABM_SES_USER && process.env.ABM_SES_PASS && process.env.ABM_FROM_EMAIL)
+// Preferred: SES API with an IAM access key (ABM_AWS_ACCESS_KEY_ID, ABM_AWS_SECRET_ACCESS_KEY, ABM_AWS_REGION, ABM_FROM_EMAIL).
+// ABM_SES_MODE=api means ABM_SES_USER / ABM_SES_PASS hold an IAM access key ID / secret key instead of SMTP credentials.
+const apiKeyId = () => (process.env.ABM_AWS_ACCESS_KEY_ID ?? (process.env.ABM_SES_MODE === 'api' ? process.env.ABM_SES_USER : '') ?? '').trim()
+const apiSecret = () => (process.env.ABM_AWS_SECRET_ACCESS_KEY ?? (process.env.ABM_SES_MODE === 'api' ? process.env.ABM_SES_PASS : '') ?? '').trim()
+const sesApiOn = () => !!(apiKeyId() && apiSecret() && process.env.ABM_FROM_EMAIL)
+const sesOn = () => sesApiOn() || !!(process.env.ABM_SES_USER && process.env.ABM_SES_PASS && process.env.ABM_FROM_EMAIL)
 
 export function mailerConfigured(): boolean {
   if (sesOn()) return true
@@ -32,6 +38,20 @@ export function mailerFromAddress(): string {
 export async function sendPlain(m: OutboundMail): Promise<{ messageId: string }> {
   if (!mailerConfigured()) {
     throw new Error('Outreach mailbox is not configured. Set ABM_SMTP_HOST, ABM_SMTP_USER and ABM_SMTP_PASS.')
+  }
+  if (sesApiOn()) {
+    const client = new SESv2Client({
+      region: process.env.ABM_AWS_REGION ?? 'us-east-2',
+      credentials: { accessKeyId: apiKeyId(), secretAccessKey: apiSecret() },
+    })
+    const viaApi = nodemailer.createTransport({ SES: { sesClient: client, SendEmailCommand } })
+    const info = await viaApi.sendMail({
+      from: { name: m.fromName, address: mailerFromAddress() },
+      to: m.to, subject: m.subject, text: m.text, html: m.html,
+      inReplyTo: m.inReplyTo ?? undefined,
+      references: m.references?.length ? m.references : undefined,
+    })
+    return { messageId: String(info.messageId ?? '') }
   }
   const ses = sesOn()
   const port = Number(ses ? (process.env.ABM_SES_PORT ?? 465) : (process.env.ABM_SMTP_PORT ?? 465))
