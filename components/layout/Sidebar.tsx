@@ -6,8 +6,8 @@ import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import {
-  LayoutDashboard, CalendarCheck, ListTodo, LogOut, Menu, X, MailCheck,
-  Phone, BarChart2, BookUser, ClipboardList,
+  LayoutDashboard, CalendarCheck, LogOut, Menu, X, MailCheck,
+  Phone, BarChart2, ClipboardList,
   Inbox, Settings, ChevronDown, ChevronRight,
   Package, CalendarDays, Truck, FileBarChart2, Users,
   Megaphone, Trophy, LayoutList, Share2, Target, Clock, Radar, BadgeDollarSign, Activity, ArrowUpRight,
@@ -46,8 +46,6 @@ const managerGroups: NavGroup[] = [
     links: [
       { href: '/sales/manager',           label: 'Dashboard', icon: LayoutDashboard, module: 'dashboard' },
       { href: '/sales/manager/meetings',  label: 'Meetings',  icon: CalendarCheck,   module: 'meetings'  },
-      { href: '/sales/manager/followups', label: 'Callbacks', icon: ListTodo,        module: 'callbacks' },
-      { href: '/sales/manager/reports',   label: 'Reports',   icon: BarChart2,       module: 'reports'   },
       { href: '/sales/manager/settings',  label: 'Settings',  icon: Settings,        module: 'settings'  },
     ],
   },
@@ -59,8 +57,6 @@ const telecallerGroups: NavGroup[] = [
     links: [
       { href: '/sales/telecaller',           label: 'Daily Log', icon: Phone,        module: 'dashboard' },
       { href: '/sales/telecaller/meetings',  label: 'Meetings',  icon: CalendarCheck,module: 'meetings'  },
-      { href: '/sales/telecaller/followups', label: 'Callbacks', icon: ListTodo,     module: 'callbacks' },
-      { href: '/sales/telecaller/reports',   label: 'Reports',   icon: BarChart2,    module: 'reports'   },
     ],
   },
 ]

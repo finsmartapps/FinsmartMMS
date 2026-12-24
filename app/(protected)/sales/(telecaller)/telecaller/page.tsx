@@ -5,7 +5,7 @@ import { LogHistory } from '@/components/sales/telecaller/LogHistory'
 import { DateNav } from '@/components/sales/telecaller/DateNav'
 import type { HistoryRow } from '@/components/sales/telecaller/LogHistory'
 import { isWeekend, formatDisplayDate, todayIST, getActiveLogDate } from '@/lib/utils'
-import type { Activity, Target, DailyLog, DailyLogEntry, FollowUp } from '@/lib/types'
+import type { Activity, Target, DailyLog, DailyLogEntry } from '@/lib/types'
 import { CalendarDays, ListTodo, AlertCircle } from 'lucide-react'
 import Link from 'next/link'
 import { MeetingTargetBanner } from '@/components/sales/telecaller/MeetingTargetBanner'
@@ -47,7 +47,7 @@ export default async function TelecallerPage({
   })()
 
   // Parallel fetches
-  const [holidayRes, activitiesRes, targetsRes, todayLogRes, historyLogsRes, followupsRes, meetingsCountRes, meetingTargetSettingRes] = await Promise.all([
+  const [holidayRes, activitiesRes, targetsRes, todayLogRes, historyLogsRes, meetingsCountRes, meetingTargetSettingRes] = await Promise.all([
     supabase.from('holidays').select('label').eq('holiday_date', activeDate).single(),
     supabase.from('activities').select('*').eq('is_active', true).order('display_order'),
     supabase.from('targets').select('*').eq('user_id', user.id).lte('effective_from', activeDate).order('effective_from', { ascending: false }),
@@ -55,12 +55,6 @@ export default async function TelecallerPage({
     supabase.from('daily_logs').select('id, log_date').eq('user_id', user.id).eq('is_submitted', true)
       .gte('log_date', historyFrom).lt('log_date', today)
       .order('log_date', { ascending: false }),
-    // Follow-ups always based on today, not the viewed date
-    supabase.from('follow_ups').select('id, first_name, last_name, company_name, follow_up_date, status')
-      .eq('user_id', user.id)
-      .eq('status', 'pending')
-      .lte('follow_up_date', today)
-      .order('follow_up_date', { ascending: true }),
     // Monthly meetings count — meetings SCHEDULED this month, excluding rescheduled (those get a new entry)
     supabase.from('meetings').select('id', { count: 'exact', head: true })
       .eq('user_id', user.id)
@@ -76,9 +70,6 @@ export default async function TelecallerPage({
   const targets = (targetsRes.data as Target[]) ?? []
   const log = todayLogRes.data as DailyLog | null
   const historyLogs = historyLogsRes.data ?? []
-  const pendingFollowups = (followupsRes.data as Pick<FollowUp, 'id' | 'first_name' | 'last_name' | 'company_name' | 'follow_up_date' | 'status'>[]) ?? []
-  const overdueFollowups = pendingFollowups.filter(f => f.follow_up_date < today)
-  const todayFollowups = pendingFollowups.filter(f => f.follow_up_date === today)
   const meetingsBooked = meetingsCountRes.count ?? 0
   const meetingTarget = parseInt(meetingTargetSettingRes.data?.value ?? '8', 10)
 
@@ -188,53 +179,6 @@ export default async function TelecallerPage({
         daysLeft={daysLeft}
         monthName={monthName}
       />
-
-      {/* ── Follow-ups widget (always based on today) ── */}
-      {pendingFollowups.length > 0 && (
-        <div className={`rounded-2xl border px-5 py-4 ${overdueFollowups.length > 0 ? 'bg-red-50 border-red-200' : 'bg-orange-50 border-orange-200'}`}
-          style={{ boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              {overdueFollowups.length > 0
-                ? <AlertCircle size={15} className="text-[#DC2626]" />
-                : <ListTodo size={15} className="text-[#FF9500]" />}
-              <p className="text-[13px] font-semibold text-[#1D1D1F]">
-                {overdueFollowups.length > 0
-                  ? `${overdueFollowups.length} callback${overdueFollowups.length !== 1 ? 's' : ''} overdue`
-                  : `${todayFollowups.length} callback${todayFollowups.length !== 1 ? 's' : ''} due today`}
-                {overdueFollowups.length > 0 && todayFollowups.length > 0 && (
-                  <span className="text-[#FF9500] font-normal ml-1">+ {todayFollowups.length} today</span>
-                )}
-              </p>
-            </div>
-            <Link href="/sales/telecaller/followups"
-              className="text-[12px] font-semibold text-[#DC2626] hover:underline">
-              View all →
-            </Link>
-          </div>
-          <div className="space-y-1.5">
-            {pendingFollowups.slice(0, 4).map(f => {
-              const isOverdue = f.follow_up_date < today
-              return (
-                <div key={f.id} className="flex items-center justify-between bg-white/70 rounded-xl px-3 py-2">
-                  <div>
-                    <p className="text-[13px] font-semibold text-[#1D1D1F]">{f.first_name} {f.last_name}</p>
-                    {f.company_name && <p className="text-[11px] text-[#6E6E73]">{f.company_name}</p>}
-                  </div>
-                  <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${isOverdue ? 'bg-red-100 text-[#DC2626]' : 'bg-orange-100 text-[#FF9500]'}`}>
-                    {isOverdue ? `${Math.round((new Date(today).getTime() - new Date(f.follow_up_date).getTime()) / 86400000)}d overdue` : 'Today'}
-                  </span>
-                </div>
-              )
-            })}
-            {pendingFollowups.length > 4 && (
-              <p className="text-[12px] text-[#6E6E73] text-center pt-1">
-                +{pendingFollowups.length - 4} more — <Link href="/sales/telecaller/followups" className="text-[#DC2626] hover:underline">open Callbacks</Link>
-              </p>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Log form — always shown for any date */}
       <DailyLogForm

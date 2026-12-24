@@ -1,30 +1,5 @@
 export type Role = 'manager' | 'telecaller'
 
-// ── LinkedIn Module ───────────────────────────────────────────────────────────
-export type LinkedInContactStatus = 'queued' | 'request_sent'
-
-export interface LinkedInContact {
-  id: string
-  assigned_to: string | null
-  first_name: string
-  last_name: string | null
-  email: string | null
-  phone: string | null
-  company_name: string | null
-  job_title: string | null
-  linkedin_url: string | null
-  lead_source: string | null
-  city: string | null
-  country: string | null
-  status: LinkedInContactStatus
-  queue_date: string | null
-  request_sent_at: string | null
-  generated_message: string | null
-  notes: string | null
-  created_at: string
-  updated_at: string
-}
-
 export interface Profile {
   id: string
   name: string
@@ -126,32 +101,6 @@ export interface Meeting {
   outcome: MeetingOutcome | null
   result: MeetingResult | null
   created_at: string
-}
-
-export interface LinkedInContactActivity {
-  id: string
-  contact_id: string
-  user_id: string
-  action: 'status_changed' | 'fields_updated' | 'message_generated' | 'note_added'
-  detail: string | null
-  created_at: string
-}
-
-export type FollowUpStatus = 'pending' | 'done'
-
-export interface FollowUp {
-  id: string
-  user_id: string
-  first_name: string
-  last_name: string
-  company_name: string | null
-  phone: string | null
-  email: string | null
-  follow_up_date: string
-  notes: string | null
-  status: FollowUpStatus
-  created_at: string
-  updated_at: string
 }
 
 // ── Advocacy Module ───────────────────────────────────────────────────────────
