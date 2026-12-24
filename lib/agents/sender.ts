@@ -38,7 +38,7 @@ async function sentTodayCount(db: Db, startISO: string): Promise<number> {
   return count ?? 0
 }
 
-async function deliverOne(db: Db, draft: any, settings: AbmAgentSettings, startISO: string): Promise<SendOutcome> {
+async function deliverOne(db: Db, draft: any, settings: AbmAgentSettings, startISO: string, ignoreFirmLimit = false): Promise<SendOutcome> {
   const fail = async (reason: string, status: 'failed' | 'rejected' = 'failed'): Promise<SendOutcome> => {
     await db.from('abm_drafts').update({ status, send_error: reason }).eq('id', draft.id)
     return { draftId: draft.id, status: status === 'failed' ? 'failed' : 'skipped', reason }
@@ -57,7 +57,7 @@ async function deliverOne(db: Db, draft: any, settings: AbmAgentSettings, startI
   }
 
   // one email per firm per day (don't land 4 emails in one firm's inbox at once)
-  const { count: sameFirmToday } = await db.from('abm_drafts').select('id', { count: 'exact', head: true })
+  const { count: sameFirmToday } = ignoreFirmLimit ? { count: 0 } : await db.from('abm_drafts').select('id', { count: 'exact', head: true })
     .eq('status', 'sent').eq('account_id', draft.account_id).gte('sent_at', startISO)
   if ((sameFirmToday ?? 0) > 0) return { draftId: draft.id, status: 'skipped', reason: 'already emailed this firm today, will retry tomorrow' }
 
@@ -106,7 +106,7 @@ async function deliverOne(db: Db, draft: any, settings: AbmAgentSettings, startI
   return { draftId: draft.id, status: 'sent' }
 }
 
-export async function sendApprovedDrafts(db: Db, opts: { limit?: number; draftId?: string; ignoreWindow?: boolean; ignoreCap?: boolean } = {}): Promise<SendRun> {
+export async function sendApprovedDrafts(db: Db, opts: { limit?: number; draftId?: string; ignoreWindow?: boolean; ignoreCap?: boolean; ignoreFirmLimit?: boolean } = {}): Promise<SendRun> {
   const { data: settings } = await db.from('abm_agent_settings').select('*').eq('id', 1).single()
   if (!settings) return { sent: 0, remainingToday: 0, note: 'agent settings missing, run the migration', outcomes: [] }
   if (settings.kill_switch) return { sent: 0, remainingToday: 0, note: 'kill switch is ON, nothing sends', outcomes: [] }
@@ -121,7 +121,7 @@ export async function sendApprovedDrafts(db: Db, opts: { limit?: number; draftId
   }
 
   // Warm-up: a new sending domain has no reputation, so ramp 5 -> 10 -> 15 -> up to the configured cap by week.
-  // ignoreCap is a one-off owner override (cron/send?all=1): skips the daily/warm-up cap only. Window, kill switch, one-email-per-firm-per-day and reply/bounce checks still apply.
+  // ignoreCap is a one-off owner override (cron/send?all=1): skips the daily/warm-up cap only. ignoreFirmLimit lifts the one-email-per-firm-per-day rule. Window, kill switch and reply/bounce checks still apply.
   const cap = opts.ignoreCap ? 1000 : await warmupCap(db, settings.daily_cap)
   const already = await sentTodayCount(db, clock.startOfDayISO)
   const remaining = Math.max(0, cap - already)
@@ -132,7 +132,7 @@ export async function sendApprovedDrafts(db: Db, opts: { limit?: number; draftId
   const { data: drafts } = await q.limit(Math.min(remaining, opts.limit ?? 5))
 
   const outcomes: SendOutcome[] = []
-  for (const d of drafts ?? []) outcomes.push(await deliverOne(db, d, settings as AbmAgentSettings, clock.startOfDayISO))
+  for (const d of drafts ?? []) outcomes.push(await deliverOne(db, d, settings as AbmAgentSettings, clock.startOfDayISO, opts.ignoreFirmLimit))
   const sent = outcomes.filter(o => o.status === 'sent').length
   return { sent, remainingToday: remaining - sent, note: outcomes.length ? 'ok' : 'no approved drafts waiting', outcomes }
 }

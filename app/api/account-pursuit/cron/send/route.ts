@@ -19,7 +19,8 @@ async function run(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const db = await createAdminClient()
   const all = new URL(req.url).searchParams.get('all') === '1'
-  const result = await sendApprovedDrafts(db, { limit: 5, ignoreCap: all })
+  // ?all=1 = owner's one-off 'everyone today' mode: no daily cap, no one-per-firm rule, bigger batches
+  const result = await sendApprovedDrafts(db, { limit: all ? 12 : 5, ignoreCap: all, ignoreFirmLimit: all })
   return NextResponse.json(result)
 }
 

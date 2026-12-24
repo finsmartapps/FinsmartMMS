@@ -1,0 +1,41 @@
+name: ABM send everyone (one-off, 28 Dec 2026)
+
+# One-off rollout: on Monday 28 Dec 2026, 9:05 AM New York time, send EVERY approved email
+# through Amazon SES in one go (owner's decision: no daily cap, no one-per-firm rule).
+# Reply/bounce check runs first. Window (9-17 ET weekdays) and the kill switch still apply.
+# Can also be started by hand (workflow_dispatch) for any later one-off burst.
+
+on:
+  schedule:
+    - cron: '5 14 28 12 *'   # 14:05 UTC = 9:05 AM ET; fires once a year, guarded below
+  workflow_dispatch:
+
+jobs:
+  send-all:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Send all approved emails
+        env:
+          BASE: ${{ secrets.ABM_BASE_URL }}
+          SECRET: ${{ secrets.CRON_SECRET }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ -z "$BASE" ] || [ -z "$SECRET" ]; then echo "secrets not set"; exit 1; fi
+          if [ "$EVENT" = "schedule" ] && [ "$(date -u +%Y)" != "2026" ]; then echo "one-off for 2026 only, skipping"; exit 0; fi
+          for i in 1 2 3; do
+            out=$(curl -sS -m 70 -H "Authorization: Bearer $SECRET" "$BASE/api/account-pursuit/cron/replies" || echo '{}')
+            echo "$out" | cut -c1-200
+            case "$out" in *"more waiting"*) continue ;; *) break ;; esac
+          done
+          fails=0
+          for i in $(seq 1 120); do
+            out=$(curl -sS -m 90 -H "Authorization: Bearer $SECRET" "$BASE/api/account-pursuit/cron/send?all=1" || echo '{"note":"call failed"}')
+            echo "$i: $(echo "$out" | cut -c1-160)"
+            case "$out" in
+              *"no approved drafts waiting"*|*"kill switch"*|*"outside send window"*|*"weekend"*) echo "stopping: $out" | cut -c1-200; break ;;
+              *'"note":"ok"'*) fails=0 ;;
+              *) fails=$((fails+1)); [ $fails -ge 5 ] && { echo "too many failures"; exit 1; } ;;
+            esac
+            sleep 2
+          done

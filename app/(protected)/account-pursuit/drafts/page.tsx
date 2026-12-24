@@ -51,6 +51,20 @@ export default function ApprovalsPage() {
   }
 
   const pending = rows.filter(r => r.status === 'pending_approval')
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const bulkEligible = pending.filter(r => (r.qa_score ?? 0) >= 80 && r.contact?.email)
+
+  async function approveAllGood() {
+    if (!bulkEligible.length) return
+    if (!window.confirm(`Approve ${bulkEligible.length} emails that scored 80 or higher? They will be sent on the next send run. You can still read and reject the lower-scored ones.`)) return
+    setBulkBusy(true)
+    const supabase = createClient()
+    await supabase.from('abm_drafts')
+      .update({ status: 'approved', approved_by: viewerId, approved_at: new Date().toISOString() })
+      .in('id', bulkEligible.map(r => r.id)).eq('status', 'pending_approval')
+    await load()
+    setBulkBusy(false)
+  }
   const queued = rows.filter(r => r.status === 'approved')
 
   const card = (r: Row, withActions: boolean) => {
@@ -111,7 +125,15 @@ export default function ApprovalsPage() {
       ) : (
         <div className="space-y-6">
           <section>
-            <p className="text-[11px] font-bold text-[#1D1D1F] uppercase tracking-wider mb-2">Needs your approval ({pending.length})</p>
+            <div className="flex items-center justify-between gap-3 mb-2 flex-wrap">
+              <p className="text-[11px] font-bold text-[#1D1D1F] uppercase tracking-wider">Needs your approval ({pending.length})</p>
+              {bulkEligible.length > 0 && (
+                <button onClick={approveAllGood} disabled={bulkBusy}
+                  className="flex items-center gap-1.5 text-[12px] font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60 transition">
+                  {bulkBusy ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} Approve all with QA 80+ ({bulkEligible.length})
+                </button>
+              )}
+            </div>
             {pending.length === 0
               ? <p className="text-[12px] text-[#AEAEB2] bg-white border border-[#E5E5EA] rounded-2xl p-6 text-center">Nothing waiting. New follow-up drafts appear here when they are due.</p>
               : <div className="space-y-3">{pending.map(r => card(r, true))}</div>}
