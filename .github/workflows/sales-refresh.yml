@@ -1,0 +1,24 @@
+name: Sales dashboard refresh
+
+# Every day at 9:00 AM IST (03:30 UTC) read this month's calls, emails and meetings from HubSpot once and cache them.
+# The Team Dashboard and Team Meetings pages show that cached copy, so opening them never calls HubSpot.
+# Uses the same repository secrets as the other jobs: ABM_BASE_URL and CRON_SECRET.
+
+on:
+  schedule:
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clear, then read the dashboard and the meetings
+        env:
+          BASE: ${{ secrets.ABM_BASE_URL }}
+          SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$BASE" ] || [ -z "$SECRET" ]; then echo "ABM_BASE_URL / CRON_SECRET secrets are not set"; exit 1; fi
+          for step in clear dashboard meetings; do
+            curl -sS --fail-with-body -m 90 -H "Authorization: Bearer $SECRET" "$BASE/api/reports/sales-refresh?step=$step"; echo
+          done

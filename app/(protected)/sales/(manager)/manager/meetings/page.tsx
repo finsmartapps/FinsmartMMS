@@ -3,7 +3,8 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ChevronLeft, ChevronRight, ExternalLink, AlertTriangle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
-import { fetchReportData, meetingRows, timeLabel, format, type Status } from '@/lib/meetings-report'
+import { timeLabel, format, type Status } from '@/lib/meetings-report'
+import { getMeetings, type MeetingLine } from '@/lib/sales-dashboard-data'
 
 export const revalidate = 0
 
@@ -28,7 +29,6 @@ const STATUS_FILTERS: { key: string; label: string; match: (s: Status) => boolea
 
 const monthName = (ym: string) => new Date(`${ym}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 const shiftMonth = (ym: string, n: number) => { const d = new Date(`${ym}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7) }
-const monthStartIST = (ym: string) => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1) - 330 * 60_000)
 
 type Q = { month: string; rep: string; status: string }
 const href = (q: Q) => `/sales/manager/meetings?month=${q.month}&rep=${encodeURIComponent(q.rep)}&status=${q.status}`
@@ -64,16 +64,12 @@ export default async function ManagerMeetingsPage({ searchParams }: { searchPara
 }
 
 async function Meetings({ q }: { q: Q }) {
-  const token = process.env.HUBSPOT_TOKEN
-  if (!token) return <div className="bg-white rounded-2xl border border-[#E5E5EA] p-6 text-sm text-[#6E6E73]">HubSpot is not connected (HUBSPOT_TOKEN is not set).</div>
-  const now = new Date()
-  const from = monthStartIST(q.month), to = monthStartIST(shiftMonthStr(q.month))
-  let all: ReturnType<typeof meetingRows>
+  let all: MeetingLine[]
   let owners: Record<string, string>
+  let computedAt: string
   try {
-    const data = await fetchReportData(token, now, from)
-    owners = data.owners
-    all = meetingRows(data, now).filter(r => r.start >= from && r.start < to)
+    const m = await getMeetings(q.month)
+    all = m.rows; owners = m.owners; computedAt = m.computedAt
   } catch (e) {
     return <div className="bg-white rounded-2xl border border-amber-200 p-6 text-sm text-amber-800 flex gap-2"><AlertTriangle size={16} className="mt-0.5" /> Could not read HubSpot right now: {(e instanceof Error ? e.message : String(e)).slice(0, 160)}</div>
   }
@@ -83,9 +79,10 @@ async function Meetings({ q }: { q: Q }) {
   }
   const reps = [...new Set(all.map(r => r.ownerId))].sort((a, b) => repName(a).localeCompare(repName(b)))
   const byRep = q.rep === 'all' ? all : all.filter(r => r.ownerId === q.rep)
+  const asStatus = (r: MeetingLine) => r.status as Status
   const sf = STATUS_FILTERS.find(f => f.key === q.status)!
-  const rows = byRep.filter(r => sf.match(r.status)).sort((a, b) => b.start.getTime() - a.start.getTime())
-  const n = (s: (x: Status) => boolean) => byRep.filter(r => s(r.status)).length
+  const rows = byRep.filter(r => sf.match(r.status as Status)).sort((a, b) => b.startIso.localeCompare(a.startIso))
+  const n = (s: (x: Status) => boolean) => byRep.filter(r => s(asStatus(r))).length
 
   const tile = (v: number, label: string, tone = 'text-[#1D1D1F]') => (
     <div className="bg-white border border-[#E5E5EA] rounded-xl px-4 py-3"><p className={`text-[24px] font-bold leading-none ${tone}`}>{v}</p><p className="text-[11px] text-[#6E6E73] mt-1">{label}</p></div>
@@ -121,19 +118,20 @@ async function Meetings({ q }: { q: Q }) {
             <tbody>
               {rows.length === 0 && <tr><td colSpan={8} className="px-4 py-10 text-center text-sm text-[#6E6E73]">No meetings match.</td></tr>}
               {rows.map(r => {
-                const p = r.people[0]
-                const d = format(r.start, IST, { weekday: 'short', day: '2-digit', month: 'short' })
+                const p = r.person
+                const start = new Date(r.startIso)
+                const d = format(start, IST, { weekday: 'short', day: '2-digit', month: 'short' })
                 return (
                   <tr key={r.id} className="border-t border-[#F0F0F3] align-top">
                     <td className="px-4 py-3 text-[13px] whitespace-nowrap">{`${d('weekday')}, ${d('day')} ${d('month')}`}</td>
-                    <td className="px-4 py-3 text-[13px] whitespace-nowrap">{timeLabel(r.start, IST)}</td>
-                    <td className="px-4 py-3 text-[12px] whitespace-nowrap text-[#6E6E73]">{timeLabel(r.start, 'America/New_York')}</td>
+                    <td className="px-4 py-3 text-[13px] whitespace-nowrap">{timeLabel(start, IST)}</td>
+                    <td className="px-4 py-3 text-[12px] whitespace-nowrap text-[#6E6E73]">{timeLabel(start, 'America/New_York')}</td>
                     <td className="px-4 py-3">
-                      {p ? <><div className="text-[13px] font-semibold text-[#1D1D1F]">{p.name}{r.people.length > 1 ? ` +${r.people.length - 1}` : ''}</div><div className="text-[11px] text-[#6E6E73]">{p.company || p.email}</div></> : <span className="text-[12px] text-[#AEAEB2]">(no contact linked)</span>}
+                      {p ? <><div className="text-[13px] font-semibold text-[#1D1D1F]">{p.name}{r.morePeople > 0 ? ` +${r.morePeople}` : ''}</div><div className="text-[11px] text-[#6E6E73]">{p.company || p.email}</div></> : <span className="text-[12px] text-[#AEAEB2]">(no contact linked)</span>}
                     </td>
                     <td className="px-4 py-3 text-[12px] text-[#4A4A4F] max-w-[280px]">{r.title || '(No title)'}</td>
                     <td className="px-4 py-3 text-[12px] whitespace-nowrap">{repName(r.ownerId)}</td>
-                    <td className="px-4 py-3"><span className={`inline-block rounded-full border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap ${PILL[r.status]}`}>{r.status}</span></td>
+                    <td className="px-4 py-3"><span className={`inline-block rounded-full border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap ${PILL[asStatus(r)]}`}>{r.status}</span></td>
                     <td className="px-4 py-3"><a href={HUBSPOT_MEETING(r.id)} target="_blank" rel="noreferrer" className="text-[#6E6E73] hover:text-[#DC2626]" title="Open in HubSpot"><ExternalLink size={14} /></a></td>
                   </tr>
                 )
@@ -142,9 +140,8 @@ async function Meetings({ q }: { q: Q }) {
           </table>
         </div>
       </div>
-      <p className="text-[11px] text-[#AEAEB2]">Excludes internal meetings, &ldquo;Connect with Maanoj&rdquo;, Smart Outsourcing Talks, team huddles, BNI chapter meetings and Reevo. Times: India (IST) and US Eastern.</p>
+      <p className="text-[11px] text-[#AEAEB2]">Data as of {new Date(computedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })} IST, refreshed every morning at 9:00 AM IST. Excludes internal meetings, &ldquo;Connect with Maanoj&rdquo;, Smart Outsourcing Talks, team huddles, BNI chapter meetings and Reevo. Times: India (IST) and US Eastern.</p>
     </>
   )
 }
 
-const shiftMonthStr = (ym: string) => shiftMonth(ym, 1)
