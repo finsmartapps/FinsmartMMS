@@ -158,11 +158,12 @@ export async function HubspotMonth({ ym }: { ym: string }) {
                       <div className="text-[9px] font-normal opacity-70">{new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'narrow', timeZone: 'UTC' })}</div>
                     </th>
                   ))}
+                  <th className="px-2 py-2 font-semibold min-w-[56px] bg-[#133a66]">Total</th>
                 </tr>
               </thead>
               <tbody>
                 {b.rows.map(r => r.values.length === 0 ? (
-                  <tr key={r.label} className="bg-[#F5F5F7]"><td colSpan={days.length + 2} className="sticky left-0 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-[#6E6E73]">{r.label}</td></tr>
+                  <tr key={r.label} className="bg-[#F5F5F7]"><td colSpan={days.length + 3} className="sticky left-0 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-[#6E6E73]">{r.label}</td></tr>
                 ) : (
                   <tr key={r.label} className="border-t border-[#F0F0F3] hover:bg-[#FAFAFB]">
                     <td className="sticky left-0 z-10 bg-white px-3 py-1.5 text-[12px] text-[#1D1D1F] whitespace-nowrap" title={r.hint}>{r.label}</td>
@@ -172,6 +173,7 @@ export async function HubspotMonth({ ym }: { ym: string }) {
                         {days[i] > todayET && r.label !== 'Still to come' ? '' : v || '·'}
                       </td>
                     ))}
+                    <td className={`${cell} font-bold bg-[#F5F8FC] text-[#0b2545]`}>{r.values.reduce((a, c) => a + c, 0)}</td>
                   </tr>
                 ))}
               </tbody>
