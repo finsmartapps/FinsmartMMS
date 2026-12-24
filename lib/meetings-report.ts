@@ -216,6 +216,28 @@ export function buildReport(data: ReportData, now: Date, greeting: string) {
     notLogged: count(past, 'Not logged'),
   }
 
+  // Team-wise numbers (one line per sales owner), shown right under the headline tiles
+  const ownerName = (id: string) => (data.owners[id] ?? '').replace(/(\S)\s+Finsmart Accounting$/, '$1') || '(no owner)'
+  const ownerIds = [...new Set(rows.map(r => r.ownerId))]
+  const teamRows = ownerIds.map(id => {
+    const mine = (list: Row[]) => list.filter(r => r.ownerId === id)
+    return {
+      name: ownerName(id),
+      due: mine(past).length,
+      completed: count(mine(past), 'Completed'),
+      booked: rows.filter(r => r.ownerId === id && r.created >= monthStart).length,
+      next7: mine(upcoming).filter(r => r.start.getTime() < now.getTime() + 7 * DAY).length,
+      upcoming: mine(upcoming).length,
+      notLogged: count(mine(past), 'Not logged'),
+    }
+  }).sort((a, b) => b.due - a.due || a.name.localeCompare(b.name))
+  const tcell = (v: string | number, bold = false, color = '#202124') =>
+    `<td align="center" style="padding:8px 10px;border-bottom:1px solid #e3e7ee;font-size:13px;color:${color};${bold ? 'font-weight:bold;' : ''}">${v}</td>`
+  const teamTable = teamRows.length ? `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;width:100%;font-family:Arial,sans-serif;margin-top:14px"><tr>${
+    ['Sales team', 'Held / due MTD', 'Completed MTD', 'Booked this month', 'Next 7 days', 'Total upcoming', 'Outcome not updated']
+      .map((h, i) => `<td bgcolor="#0b2545" align="${i ? 'center' : 'left'}" style="font-size:11px;font-weight:bold;color:#ffffff;background-color:#0b2545;padding:9px 10px">${h}</td>`).join('')
+  }</tr>${teamRows.map((t, i) => `<tr bgcolor="${i % 2 ? '#f6f8fb' : '#ffffff'}"><td style="padding:8px 10px;border-bottom:1px solid #e3e7ee;font-size:13px;font-weight:bold">${esc(t.name)}</td>${tcell(t.due)}${tcell(t.completed)}${tcell(t.booked)}${tcell(t.next7)}${tcell(t.upcoming)}${tcell(t.notLogged, t.notLogged > 0, t.notLogged > 0 ? '#b3261e' : '#202124')}</tr>`).join('')}</table>` : ''
+
   const tile = (value: number, label: string) =>
     `<td width="20%" style="padding:4px"><table width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#f6f8fb" style="background-color:#f6f8fb;border:1px solid #e3e7ee;border-radius:6px;padding:14px 6px;text-align:center"><div style="font-size:26px;font-weight:bold;color:#0b2545;line-height:30px">${value}</div><div style="font-size:11px;color:#5f6368;line-height:15px">${label}</div></td></tr></table></td>`
 
@@ -257,6 +279,7 @@ export function buildReport(data: ReportData, now: Date, greeting: string) {
 <p style="font-size:14px;margin:0 0 16px 0">Here&#39;s the daily meetings snapshot from HubSpot as of <b>${dayLabel(now, true)}, ${timeLabel(now, 'Asia/Kolkata')} IST</b>.</p>
 <table width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${tile(totals.due, 'Held / due MTD')}${tile(totals.booked, 'Booked this month')}${tile(totals.completed, 'Completed MTD')}${tile(totals.next7, 'Next 7 days')}${tile(totals.upcoming, 'Total upcoming')}</tr></table>
 <p style="font-size:12px;color:#5f6368;margin:10px 0 0 4px">Rescheduled: ${totals.rescheduled} &nbsp;&middot;&nbsp; No-show/Cancelled: ${totals.lost} &nbsp;&middot;&nbsp; Past meetings with outcome not updated: <b style="color:#b3261e">${totals.notLogged}</b></p>
+${teamTable}
 ${heading('1. Month-to-date meetings')}
 ${table(past)}
 ${heading('2. Upcoming meetings')}
