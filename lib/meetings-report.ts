@@ -8,6 +8,7 @@ export type Meeting = {
   start: Date
   created: Date
   ownerId: string
+  attendeeOwnerIds: string[] // sales people attending (HubSpot hs_attendee_owner_ids)
 }
 export type Contact = { name: string; email: string; company: string }
 export type ReportData = {
@@ -86,7 +87,7 @@ export async function fetchReportData(token: string, now: Date, since = monthSta
       filterGroups: ['hs_timestamp', 'hs_createdate'].map(propertyName => ({
         filters: [{ propertyName, operator: 'GTE', value: from }],
       })),
-      properties: ['hs_timestamp', 'hs_meeting_start_time', 'hs_createdate', 'hs_meeting_title', 'hs_meeting_outcome', 'hubspot_owner_id'],
+      properties: ['hs_timestamp', 'hs_meeting_start_time', 'hs_createdate', 'hs_meeting_title', 'hs_meeting_outcome', 'hubspot_owner_id', 'hs_attendee_owner_ids'],
       sorts: [{ propertyName: 'hs_timestamp', direction: 'ASCENDING' }],
       limit: 200,
       ...(after ? { after } : {}),
@@ -101,6 +102,7 @@ export async function fetchReportData(token: string, now: Date, since = monthSta
         start: new Date(start),
         created: new Date(p.hs_createdate ?? start),
         ownerId: p.hubspot_owner_id ?? '',
+        attendeeOwnerIds: (p.hs_attendee_owner_ids ?? '').split(';').map(x => x.trim()).filter(Boolean),
       })
     }
     after = page.paging?.next?.after
@@ -187,6 +189,14 @@ function statusOf(m: Meeting, now: Date): Status {
   return 'Not logged'
 }
 
+// Website bookings are owned by the shared company account (connect@) and then forwarded to a rep, who shows up as an
+// attendee. Credit the meeting to that rep; if no rep is attached yet it stays with the shared account.
+export const isSharedOwner = (name: string) => /^finsmart accounting$/i.test(name.trim())
+export function repOf(m: Meeting, owners: Record<string, string>): string {
+  if (!isSharedOwner(owners[m.ownerId] ?? '')) return m.ownerId
+  return m.attendeeOwnerIds.find(id => !isSharedOwner(owners[id] ?? '')) ?? m.ownerId
+}
+
 export function buildReport(data: ReportData, now: Date, greeting: string) {
   const monthStart = monthStartIST(now)
   const rows = data.meetings
@@ -196,7 +206,7 @@ export function buildReport(data: ReportData, now: Date, greeting: string) {
       const people = data.contacts[m.id] ?? []
       return people.length === 0 || people.some(c => !isTeam(c)) // staff only = internal
     })
-    .map(m => ({ ...m, status: statusOf(m, now), people: (data.contacts[m.id] ?? []).filter(c => !isTeam(c)) }))
+    .map(m => ({ ...m, ownerId: repOf(m, data.owners), status: statusOf(m, now), people: (data.contacts[m.id] ?? []).filter(c => !isTeam(c)) }))
     .sort((a, b) => a.start.getTime() - b.start.getTime())
   type Row = (typeof rows)[number]
 
@@ -219,7 +229,7 @@ export function buildReport(data: ReportData, now: Date, greeting: string) {
   // Team-wise numbers (one line per sales owner), shown right under the headline tiles
   const ownerName = (id: string) => {
     const n = (data.owners[id] ?? '').replace(/(\S)\s+Finsmart Accounting$/, '$1')
-    return !n ? '(no owner)' : n === 'Finsmart Accounting' ? 'Shared booking account' : n
+    return !n ? '(no owner)' : n === 'Finsmart Accounting' ? 'Website bookings, no rep attached' : n
   }
   const ownerIds = [...new Set(rows.map(r => r.ownerId))]
   const teamRows = ownerIds.map(id => {
@@ -261,7 +271,7 @@ export function buildReport(data: ReportData, now: Date, greeting: string) {
       .map(h => `<td bgcolor="#0b2545" style="font-size:11px;font-weight:bold;color:#ffffff;background-color:#0b2545;padding:9px 10px;white-space:nowrap">${h}</td>`).join('')
     const body = list.map((r, i) => {
       const [bg, fg] = PILL[r.status]
-      const owner = (data.owners[r.ownerId] ?? '').replace(/(\S)\s+Finsmart Accounting$/, '$1') || '(no owner)'
+      const owner = ownerName(r.ownerId)
       return `<tr bgcolor="${i % 2 ? '#f6f8fb' : '#ffffff'}">${[
         td(String(i + 1), 'color:#5f6368'),
         td(dayLabel(r.start), 'white-space:nowrap'),
