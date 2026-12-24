@@ -40,13 +40,16 @@ async function run(req: NextRequest) {
       return new NextResponse(preview === 'full' ? report.full : report.html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })
     }
 
-    const to = list(process.env.WEEKLY_REPORT_TO)
+    // ?to=name@finsmartaccounting.com sends this one copy to that person only, for checks
+    const only = (req.nextUrl.searchParams.get('to') ?? '').trim().toLowerCase()
+    if (only && !only.endsWith('@finsmartaccounting.com')) throw new Error('to must be a finsmartaccounting.com address')
+    const to = only ? [only] : list(process.env.WEEKLY_REPORT_TO)
     if (!to.length) throw new Error('WEEKLY_REPORT_TO is not set')
     await sendEmail({
       to, subject: report.subject, html: report.html,
       attachments: [{ filename: report.filename, content: report.full, contentType: 'text/html; charset=utf-8' }],
     })
-    return NextResponse.json({ ok: true, totals: report.totals })
+    return NextResponse.json({ ok: true, totals: report.totals, ...(only ? { sentTo: only } : {}) })
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e)
     console.error('weekly-report:', message)
