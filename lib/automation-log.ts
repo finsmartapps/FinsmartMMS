@@ -28,7 +28,7 @@ export function withRunLog<T extends Handler>(job: string, handler: T): T {
     }
     if (res.status === 401) return res
     const url = new URL(req.url)
-    if (url.searchParams.get('preview') === '1') return res
+    if (url.searchParams.get('preview') === '1' || url.searchParams.has('to')) return res
     let body: Record<string, unknown> = {}
     try { body = await res.clone().json() } catch { /* not json */ }
     const skipped = typeof body.skipped === 'string'

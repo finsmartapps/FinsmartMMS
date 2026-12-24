@@ -36,6 +36,14 @@ async function run(req: NextRequest) {
       return new NextResponse(report.html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })
     }
 
+    // ?to=name@finsmartaccounting.com sends this one copy to that person only (no cc), for checks
+    const only = (req.nextUrl.searchParams.get('to') ?? '').trim().toLowerCase()
+    if (only) {
+      if (!only.endsWith('@finsmartaccounting.com')) throw new Error('to must be a finsmartaccounting.com address')
+      await sendEmail({ to: [only], subject: report.subject, html: report.html })
+      return NextResponse.json({ ok: true, sentTo: only })
+    }
+
     const to = list(process.env.DAILY_MEETINGS_TO)
     if (!to.length) throw new Error('DAILY_MEETINGS_TO is not set')
     await sendEmail({ to, cc: list(process.env.DAILY_MEETINGS_CC), subject: report.subject, html: report.html })
