@@ -1,2 +1,2 @@
 import { redirect } from 'next/navigation'
-export default function UsersPage() { redirect('/sales/manager/settings') }
+export default function UsersPage() { redirect('/settings') }

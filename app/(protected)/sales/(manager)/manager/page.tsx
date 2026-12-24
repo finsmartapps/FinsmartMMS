@@ -174,10 +174,7 @@ export default async function ManagerDashboard({
       {/* Quick links */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
-          { href: '/sales/manager/activities', label: 'Activities',   desc: 'Edit tracked metrics' },
-          { href: '/sales/manager/targets',    label: 'Targets',      desc: 'Set daily minimums' },
-          { href: '/sales/manager/users',      label: 'Users',        desc: 'Manage team members' },
-          { href: '/sales/manager/holidays',   label: 'Holidays',     desc: 'Mark non-working days' },
+          { href: '/settings',            label: 'Users',        desc: 'Manage team members' },
         ].map(link => (
           <Link
             key={link.href}

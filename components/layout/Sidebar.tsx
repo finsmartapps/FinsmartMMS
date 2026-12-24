@@ -46,7 +46,6 @@ const managerGroups: NavGroup[] = [
     links: [
       { href: '/sales/manager',           label: 'Dashboard', icon: LayoutDashboard, module: 'dashboard' },
       { href: '/sales/manager/meetings',  label: 'Meetings',  icon: CalendarCheck,   module: 'meetings'  },
-      { href: '/sales/manager/settings',  label: 'Settings',  icon: Settings,        module: 'settings'  },
     ],
   },
 ]
@@ -141,7 +140,7 @@ function filterByModules(groups: NavGroup[], allowedModules: string[]): NavGroup
 
 const exactRoots = [
   '/sales/manager', '/sales/telecaller', '/marketing', '/warehouse',
-  '/sales/manager/settings', '/settings', '/advocacy', '/admin/users', '/ms-social',
+  '/settings', '/advocacy', '/admin/users', '/ms-social',
   '/account-pursuit',
 ]
 
