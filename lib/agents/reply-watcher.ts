@@ -138,12 +138,19 @@ async function alertOwner(db: Db, contact: any, accountName: string, cls: ReplyC
   try { await sendEmail({ to: owner.email, subject: `${name} ${label}`, html }) } catch { /* alert is best-effort */ }
 }
 
-export async function checkReplies(db: Db, opts: { max?: number } = {}): Promise<ReplyRun> {
+export async function checkReplies(db: Db, opts: { max?: number; budgetMs?: number } = {}): Promise<ReplyRun> {
   if (!imapConfigured()) return { scanned: 0, matched: 0, items: [], note: 'outreach mailbox not configured (ABM_SMTP_USER / ABM_SMTP_PASS)' }
   const ourEmail = (process.env.ABM_SMTP_USER as string).toLowerCase()
+  const started = Date.now()
+  const budget = opts.budgetMs ?? 40_000
+  const maxProcess = opts.max ?? 6 // each reply is classified by an AI call, so only a few per run; the rest wait for the next run
 
   const { data: settings } = await db.from('abm_agent_settings').select('last_mail_check').eq('id', 1).single()
   const since = settings?.last_mail_check ? new Date(new Date(settings.last_mail_check).getTime() - 6 * 3600_000) : new Date(Date.now() - 7 * 86_400_000)
+
+  // Everyone we have emailed: only mail from these addresses, or bounce notices, can be a reply to us.
+  const { data: emailed } = await db.from('abm_contacts').select('email').not('email', 'is', null).gt('touch_count', 0)
+  const knownEmails = new Set<string>((emailed ?? []).map((c: { email: string }) => c.email.toLowerCase()))
 
   const client = new ImapFlow({
     host: process.env.ABM_IMAP_HOST || 'imap.secureserver.net',
@@ -156,49 +163,76 @@ export async function checkReplies(db: Db, opts: { max?: number } = {}): Promise
   const items: ReplyItem[] = []
   let scanned = 0
   let matched = 0
+  let processed = 0
+  let moreWaiting = false
+  let newestHandled: Date | null = null
   try {
     await client.connect()
     const boxes = await client.list()
     const junk = boxes.find(b => b.specialUse === '\\Junk')?.path
     const folders = ['INBOX', ...(junk ? [junk] : [])]
 
+    // 1) cheap pass: read only the envelope (sender, subject, id, date) of every message since the last check
+    type Cand = { folder: string; uid: number; messageId: string; from: string; date: Date }
+    const cands: Cand[] = []
     for (const folder of folders) {
       const lock = await client.getMailboxLock(folder, { readOnly: true })
       try {
-        const uids = (await client.search({ since })) || []
-        for (const uid of uids.slice(-(opts.max ?? 40))) {
-          const msg = await client.fetchOne(String(uid), { source: true }, { uid: true })
-          if (!msg || !msg.source) continue
+        for await (const m of client.fetch({ since }, { envelope: true, uid: true })) {
           scanned++
-          const p = await simpleParser(msg.source)
-          const messageId = (p.messageId ?? '').trim()
-          const fromAddr = (p.from?.value?.[0]?.address ?? '').toLowerCase()
-          if (!messageId || !fromAddr || fromAddr === ourEmail) continue
-
-          const { count: seen } = await db.from('abm_messages').select('id', { count: 'exact', head: true }).eq('rfc_message_id', messageId)
-          if ((seen ?? 0) > 0) continue
-
-          const ctype = String((p.headers.get('content-type') as any)?.value ?? '')
-          const isDsn = /multipart\/report/i.test(ctype) || /^(mailer-daemon|postmaster)@/i.test(fromAddr)
-          const hit = await findContactForMessage(db, p, isDsn, fromAddr)
-          if (!hit) continue
-          matched++
-
-          const { data: contact } = await db.from('abm_contacts').select('*').eq('id', hit.id).single()
-          if (!contact) continue
-          const { data: account } = await db.from('abm_accounts').select('name').eq('id', contact.account_id).single()
-
-          const subject = (p.subject ?? '').trim()
-          const cleaned = isDsn ? textOf(p).slice(0, 600).trim() : stripQuoted(textOf(p))
-          const raw: RawReply = { from: fromAddr, subject, text: cleaned, headers: p.headers as unknown as Map<string, unknown>, isDsn }
-          const result = await classifyReply(raw, ourEmail)
-
-          await applyReply(db, contact, account, result.class, cleaned, subject, result.summary, messageId, p.date ?? new Date())
-          if (['interested', 'question', 'referral', 'other'].includes(result.class)) {
-            await alertOwner(db, contact, account?.name ?? '', result.class, result.summary, subject)
-          }
-          items.push({ contactId: contact.id, contactName: `${contact.first_name} ${contact.last_name ?? ''}`.trim(), firm: account?.name ?? '', cls: result.class, summary: result.summary, subject })
+          const from = (m.envelope?.from?.[0]?.address ?? '').toLowerCase()
+          const messageId = (m.envelope?.messageId ?? '').trim()
+          if (!from || !messageId || from === ourEmail) continue
+          const isBounceSender = /^(mailer-daemon|postmaster)@/i.test(from) || /mailer-daemon/i.test(from)
+          if (!knownEmails.has(from) && !isBounceSender) continue
+          cands.push({ folder, uid: m.uid, messageId, from, date: new Date(m.envelope?.date ?? Date.now()) })
         }
+      } finally { lock.release() }
+    }
+    cands.sort((a, b) => a.date.getTime() - b.date.getTime())
+
+    // 2) drop what we already processed
+    const seenIds = new Set<string>()
+    for (let i = 0; i < cands.length; i += 100) {
+      const ids = cands.slice(i, i + 100).map(c => c.messageId)
+      const { data } = await db.from('abm_messages').select('rfc_message_id').in('rfc_message_id', ids)
+      for (const r of data ?? []) seenIds.add(r.rfc_message_id)
+    }
+    const todo = cands.filter(c => !seenIds.has(c.messageId))
+
+    // 3) full read + classify, oldest first, a few per run
+    for (const c of todo) {
+      if (processed >= maxProcess || Date.now() - started > budget) { moreWaiting = true; break }
+      const lock = await client.getMailboxLock(c.folder, { readOnly: true })
+      try {
+        const msg = await client.fetchOne(String(c.uid), { source: true }, { uid: true })
+        if (!msg || !msg.source) continue
+        const p = await simpleParser(msg.source)
+        const messageId = (p.messageId ?? '').trim() || c.messageId
+        const fromAddr = (p.from?.value?.[0]?.address ?? c.from).toLowerCase()
+        processed++
+        newestHandled = c.date
+
+        const ctype = String((p.headers.get('content-type') as any)?.value ?? '')
+        const isDsn = /multipart\/report/i.test(ctype) || /^(mailer-daemon|postmaster)@/i.test(fromAddr) || /mailer-daemon/i.test(fromAddr)
+        const hit = await findContactForMessage(db, p, isDsn, fromAddr)
+        if (!hit) continue
+        matched++
+
+        const { data: contact } = await db.from('abm_contacts').select('*').eq('id', hit.id).single()
+        if (!contact) continue
+        const { data: account } = await db.from('abm_accounts').select('name').eq('id', contact.account_id).single()
+
+        const subject = (p.subject ?? '').trim()
+        const cleaned = isDsn ? textOf(p).slice(0, 600).trim() : stripQuoted(textOf(p))
+        const raw: RawReply = { from: fromAddr, subject, text: cleaned, headers: p.headers as unknown as Map<string, unknown>, isDsn }
+        const result = await classifyReply(raw, ourEmail)
+
+        await applyReply(db, contact, account, result.class, cleaned, subject, result.summary, messageId, p.date ?? new Date())
+        if (['interested', 'question', 'referral', 'other'].includes(result.class)) {
+          await alertOwner(db, contact, account?.name ?? '', result.class, result.summary, subject)
+        }
+        items.push({ contactId: contact.id, contactName: `${contact.first_name} ${contact.last_name ?? ''}`.trim(), firm: account?.name ?? '', cls: result.class, summary: result.summary, subject })
       } finally { lock.release() }
     }
     await client.logout()
@@ -207,6 +241,11 @@ export async function checkReplies(db: Db, opts: { max?: number } = {}): Promise
     return { scanned, matched, items, note: `mailbox error: ${(e as Error).message.slice(0, 160)}` }
   }
 
-  await db.from('abm_agent_settings').update({ last_mail_check: new Date().toISOString() }).eq('id', 1)
-  return { scanned, matched, items, note: items.length ? `${items.length} new repl${items.length === 1 ? 'y' : 'ies'} processed` : 'no new replies' }
+  // Move the "checked up to" marker only as far as we really got, so nothing is skipped when the run stops early.
+  const mark = moreWaiting && newestHandled ? new Date(Math.max(new Date(newestHandled).getTime() - 1000, new Date(since).getTime())) : new Date()
+  await db.from('abm_agent_settings').update({ last_mail_check: mark.toISOString() }).eq('id', 1)
+  const note = items.length
+    ? `${items.length} new repl${items.length === 1 ? 'y' : 'ies'} processed${moreWaiting ? ', more waiting for the next run' : ''}`
+    : (moreWaiting ? 'checked some, more waiting for the next run' : 'no new replies')
+  return { scanned, matched, items, note }
 }

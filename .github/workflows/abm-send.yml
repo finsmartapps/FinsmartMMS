@@ -17,14 +17,19 @@ jobs:
   send:
     runs-on: ubuntu-latest
     steps:
-      - name: "Follow-ups, then send (reply checking is manual, use the Check for replies button)"
+      - name: "Check replies, send approved emails, then write follow-ups"
         env:
           BASE: ${{ secrets.ABM_BASE_URL }}
           SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           if [ -z "$BASE" ] || [ -z "$SECRET" ]; then echo "ABM_BASE_URL / CRON_SECRET secrets are not set"; exit 1; fi
-          # Reply checking is switched off on purpose (owner checks replies manually).
-          # 1. send a few APPROVED emails FIRST, so a slow follow-up writer can never block sending
+          # 0. read new replies and bounces first, so anyone who answered is taken out of the queue before we send
+          for i in 1 2 3; do
+            out=$(curl -sS -m 70 -H "Authorization: Bearer $SECRET" "$BASE/api/account-pursuit/cron/replies" || echo '{"note":"reply check did not finish"}')
+            echo "$out" | cut -c1-300
+            case "$out" in *"more waiting"*) continue ;; *) break ;; esac
+          done
+          # 1. send a few APPROVED emails, so a slow follow-up writer can never block sending
           curl -sS --fail-with-body -m 90 -H "Authorization: Bearer $SECRET" "$BASE/api/account-pursuit/cron/send"; echo
           # 2. then queue follow-up drafts (touch 2 / 3) for people who have not replied; they wait for your approval.
           #    Each call writes 1 draft (an AI call takes ~30s), so call it a few times. A timeout here is not an error for the run.
