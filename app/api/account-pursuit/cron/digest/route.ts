@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { withRunLog } from '@/lib/automation-log'
 import { createAdminClient } from '@/lib/supabase/server'
 import { sendEmail } from '@/lib/email'
 
@@ -24,7 +25,7 @@ function authorized(req: NextRequest): boolean {
   return false
 }
 
-export async function GET(req: NextRequest) {
+async function run(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const db = await createAdminClient()
@@ -114,3 +115,5 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({ ok: true, owners_emailed: emailed, total_due: due.length })
 }
+
+export const GET = withRunLog('abm-digest', run)

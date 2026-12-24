@@ -217,7 +217,10 @@ export function buildReport(data: ReportData, now: Date, greeting: string) {
   }
 
   // Team-wise numbers (one line per sales owner), shown right under the headline tiles
-  const ownerName = (id: string) => (data.owners[id] ?? '').replace(/(\S)\s+Finsmart Accounting$/, '$1') || '(no owner)'
+  const ownerName = (id: string) => {
+    const n = (data.owners[id] ?? '').replace(/(\S)\s+Finsmart Accounting$/, '$1')
+    return !n ? '(no owner)' : n === 'Finsmart Accounting' ? 'Shared booking account' : n
+  }
   const ownerIds = [...new Set(rows.map(r => r.ownerId))]
   const teamRows = ownerIds.map(id => {
     const mine = (list: Row[]) => list.filter(r => r.ownerId === id)

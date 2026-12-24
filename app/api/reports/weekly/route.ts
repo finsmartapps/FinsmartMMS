@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { withRunLog } from '@/lib/automation-log'
 import { sendEmail } from '@/lib/email'
 import { buildWeeklyReport, fetchWeeklyData } from '@/lib/weekly-report'
 
@@ -19,7 +20,7 @@ export const maxDuration = 60
 
 const list = (v?: string) => (v ?? '').split(',').map(s => s.trim()).filter(Boolean)
 
-export async function GET(req: NextRequest) {
+async function run(req: NextRequest) {
   const secret = process.env.CRON_SECRET
   if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -60,3 +61,5 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 })
   }
 }
+
+export const GET = withRunLog('weekly-report', run)

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { withRunLog } from '@/lib/automation-log'
 import { sendEmail } from '@/lib/email'
 import {
   REPS, buildActivityEmail, dayIn, downloadWorkbook, fetchActivity, isWeekend, readTeamEntry, reportDays, startOfDayET,
@@ -22,7 +23,7 @@ export const maxDuration = 60
 const list = (v?: string) => (v ?? '').split(',').map(s => s.trim()).filter(Boolean)
 const text = (e: unknown) => e instanceof Error ? e.message : String(e)
 
-export async function GET(req: NextRequest) {
+async function run(req: NextRequest) {
   const secret = process.env.CRON_SECRET
   if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -87,3 +88,5 @@ export async function GET(req: NextRequest) {
   }
   return NextResponse.json({ sent, failed }, { status: 500 })
 }
+
+export const GET = withRunLog('activity-report', run)
