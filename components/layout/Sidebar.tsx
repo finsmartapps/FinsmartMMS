@@ -83,7 +83,6 @@ function getAccountPursuitGroups(isManagerOrAdmin: boolean): NavGroup[] {
     { href: '/account-pursuit',          label: 'Follow-ups Due', icon: CalendarCheck },
     { href: '/account-pursuit/drafts',    label: 'Email approvals', icon: MailCheck    },
     { href: '/account-pursuit/accounts',  label: 'Accounts',       icon: Target        },
-    { href: '/account-pursuit/awaiting',  label: 'Awaiting',       icon: Clock         },
     { href: '/account-pursuit/import',    label: 'Import',         icon: FileBarChart2 },
   ]
   if (isManagerOrAdmin) links.push({ href: '/account-pursuit/rollup', label: 'Team Roll-up', icon: BarChart2 })

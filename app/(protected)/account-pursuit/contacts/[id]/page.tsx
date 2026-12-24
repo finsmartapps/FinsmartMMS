@@ -10,13 +10,13 @@ import {
 import { createClient } from '@/lib/supabase/client'
 import { getViewer, businessDaysFromToday, fmtDate, dueLabel, fullName } from '@/lib/account-pursuit/helpers'
 import {
-  CONNECTION_STATUSES, CONVERSATION_STAGES, CHANNELS, COMMITTEE_ROLES, NEXT_STEP_PRESETS,
+  CONVERSATION_STAGES, CHANNELS, COMMITTEE_ROLES, NEXT_STEP_PRESETS,
 } from '@/lib/account-pursuit/constants'
 import { RoleBadge } from '@/components/account-pursuit/badges'
 import EmailDraftPanel from '@/components/account-pursuit/email-draft-panel'
 import type {
   AbmAccount, AbmContact, AbmMessage, AbmTemplate,
-  ConnectionStatus, ConversationStage, Channel, Direction,
+  ConversationStage, Channel, Direction,
 } from '@/lib/account-pursuit/types'
 
 const REPLY_LABEL: Record<string, string> = {
@@ -127,16 +127,6 @@ export default function ContactThreadPage({ params }: { params: Promise<{ id: st
     await supabase.from('abm_contacts').update(fields).eq('id', contact.id)
   }
 
-  async function changeConnection(status: ConnectionStatus) {
-    const now = new Date().toISOString()
-    const fields: Partial<AbmContact> = { connection_status: status }
-    if (status === 'request_sent' && !contact?.request_sent_at) fields.request_sent_at = now
-    if (status === 'accepted' && !contact?.connected_at) {
-      fields.connected_at = now
-      if (!contact?.next_action) { fields.next_action = 'Send opener message'; fields.next_action_date = businessDaysFromToday(1) }
-    }
-    await patchContact(fields)
-  }
 
   async function saveNextStep() {
     setSavingStep(true)
@@ -183,10 +173,7 @@ export default function ContactThreadPage({ params }: { params: Promise<{ id: st
     if (direction === 'sent') {
       cf.last_touch_at = now
       cf.touch_count = (contact.touch_count ?? 0) + 1
-      if (channel === 'connect_note' && contact.connection_status === 'not_sent') {
-        cf.connection_status = 'request_sent'; cf.request_sent_at = now
-      }
-      if (channel !== 'connect_note' && contact.conversation_stage === 'no_contact') {
+      if (contact.conversation_stage === 'no_contact') {
         cf.conversation_stage = 'opener_sent'
       }
     } else {
@@ -399,19 +386,6 @@ export default function ContactThreadPage({ params }: { params: Promise<{ id: st
             ) : (
               <p className="text-[12px] text-[#AEAEB2]">No email or phone on file.</p>
             )}
-          </div>
-
-          {/* Connection lifecycle */}
-          <div className="bg-white border border-[#E5E5EA] rounded-2xl p-4">
-            <p className="text-[11px] font-bold text-[#1D1D1F] uppercase tracking-wider mb-2">Connection</p>
-            <select value={contact.connection_status} onChange={e => changeConnection(e.target.value as ConnectionStatus)}
-              className={`${input} font-medium`}>
-              {CONNECTION_STATUSES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-            </select>
-            <div className="mt-2 space-y-1 text-[11px] text-[#6E6E73]">
-              {contact.request_sent_at && <p className="flex items-center gap-1.5"><Clock size={11} /> Requested {fmtDate(contact.request_sent_at)}</p>}
-              {contact.connected_at && <p className="flex items-center gap-1.5 text-emerald-600"><CheckCircle2 size={11} /> Connected {fmtDate(contact.connected_at)}</p>}
-            </div>
           </div>
 
           {/* Conversation stage */}
