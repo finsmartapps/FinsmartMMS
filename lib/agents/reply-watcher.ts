@@ -7,6 +7,7 @@ import { ImapFlow } from 'imapflow'
 import { simpleParser, type ParsedMail } from 'mailparser'
 import { classifyReply, type ReplyClass, type RawReply } from './reply-classifier'
 import { sendEmail } from '@/lib/email'
+import { handoffAndLog } from './handoff'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Db = any
@@ -231,6 +232,7 @@ export async function checkReplies(db: Db, opts: { max?: number; budgetMs?: numb
         await applyReply(db, contact, account, result.class, cleaned, subject, result.summary, messageId, p.date ?? new Date())
         if (['interested', 'question', 'referral', 'other'].includes(result.class)) {
           await alertOwner(db, contact, account?.name ?? '', result.class, result.summary, subject)
+          if (['interested', 'question', 'referral'].includes(result.class)) await handoffAndLog(db, contact, account, result.class, result.summary)
         }
         items.push({ contactId: contact.id, contactName: `${contact.first_name} ${contact.last_name ?? ''}`.trim(), firm: account?.name ?? '', cls: result.class, summary: result.summary, subject })
       } finally { lock.release() }
