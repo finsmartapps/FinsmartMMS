@@ -25,6 +25,10 @@ export const EXCLUDED_TITLES = [
   'team huddle', 'chapter meeting', 'daily sales huddle', 'reevo',
 ]
 
+// Single bookings that are not sales meetings (for example job seekers using the website booking page), by HubSpot meeting id.
+// Left out of every report and the sales dashboard.
+export const EXCLUDED_MEETING_IDS = new Set(['436801071825'])
+
 const IST_OFFSET = 330 * 60_000
 const DAY = 86_400_000
 
@@ -93,6 +97,7 @@ export async function fetchReportData(token: string, now: Date, since = monthSta
       ...(after ? { after } : {}),
     })
     for (const { id, properties: p } of page.results) {
+      if (EXCLUDED_MEETING_IDS.has(id)) continue
       const start = p.hs_meeting_start_time || p.hs_timestamp
       if (!start) continue
       meetings.push({
