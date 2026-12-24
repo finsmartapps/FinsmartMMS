@@ -1,0 +1,30 @@
+name: ABM draft everyone (one-off)
+
+# Run by hand (Actions tab, "Run workflow"). Writes a first-touch email draft for EVERY contact that has an email and no
+# first-touch draft yet. Drafts wait for your approval on /account-pursuit/drafts; nothing is sent here.
+# Takes a few hours: each draft is researched and written by the free AI models. Safe to re-run: it resumes where it stopped.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - name: Write drafts until every contact has one
+        env:
+          BASE: ${{ secrets.ABM_BASE_URL }}
+          SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$BASE" ] || [ -z "$SECRET" ]; then echo "ABM_BASE_URL / CRON_SECRET secrets are not set"; exit 1; fi
+          fails=0
+          for i in $(seq 1 400); do
+            out=$(curl -sS -m 90 -H "Authorization: Bearer $SECRET" "$BASE/api/account-pursuit/cron/topup?all=1" || echo '{"note":"call failed"}')
+            echo "$i: $(echo "$out" | cut -c1-260)"
+            case "$out" in
+              *'"done":true'*) break ;;
+              *'call failed'*|*'"error"'*) fails=$((fails+1)); [ $fails -ge 8 ] && { echo "too many failed calls, stopping (re-run later)"; break; }; sleep 20 ;;
+              *) fails=0 ;;
+            esac
+          done

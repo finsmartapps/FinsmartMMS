@@ -72,3 +72,44 @@ export async function topUpQueue(db: Db, opts: { maxNew?: number; budgetMs?: num
     note: noMoreFirms ? 'no uncontacted firms left' : `${created.length} new draft(s) waiting for approval`,
   }
 }
+
+// One-off "draft everyone" run: first-touch drafts for EVERY contact with an email who has no first-touch draft yet,
+// not just one person per firm, regardless of how full the queue is. Still only WRITES drafts that wait for approval.
+// Order: Tier A first, then by fit score, senior roles first within a firm.
+export async function draftEveryone(db: Db, opts: { maxNew?: number; budgetMs?: number } = {}): Promise<TopupResult & { remaining: number }> {
+  const started = Date.now()
+  const maxNew = opts.maxNew ?? 3
+  const budgetMs = opts.budgetMs ?? 42_000
+
+  const { data: existing } = await db.from('abm_drafts').select('contact_id').eq('channel', 'email').eq('sequence_step', 1)
+  const hasFirst = new Set((existing ?? []).map((d: any) => d.contact_id))
+
+  const { data: accounts } = await db.from('abm_accounts').select('id,name,tier,fit_score,status').in('status', ['target', 'engaged'])
+  const acc = new Map<string, any>((accounts ?? []).map((a: any) => [a.id, a]))
+  const { data: contacts } = await db.from('abm_contacts')
+    .select('id,account_id,first_name,last_name,job_title,email,email_status,do_not_contact,conversation_stage').not('email', 'is', null).limit(5000)
+
+  const todo = (contacts ?? [])
+    .filter((c: any) => !c.do_not_contact && c.email_status !== 'bounced' && !hasFirst.has(c.id) && acc.has(c.account_id) && !['replied', 'in_conversation', 'meeting_booked'].includes(c.conversation_stage))
+    .map((c: any) => ({ a: acc.get(c.account_id), c }))
+    .sort((x: any, y: any) => (TIER_RANK[x.a.tier ?? ''] ?? 3) - (TIER_RANK[y.a.tier ?? ''] ?? 3) || (y.a.fit_score ?? 0) - (x.a.fit_score ?? 0) || seniorRank(x.c.job_title) - seniorRank(y.c.job_title))
+
+  const created: TopupResult['created'] = []
+  const failed: TopupResult['failed'] = []
+  for (const p of todo) {
+    if (created.length >= maxNew || Date.now() - started > budgetMs) break
+    try {
+      const { draft } = await createEmailDraft(db, p.c.id, { step: 1 })
+      created.push({ firm: p.a.name, contact: `${p.c.first_name} ${p.c.last_name ?? ''}`.trim(), qa: draft.qa_score ?? null })
+    } catch (e) {
+      failed.push({ firm: p.a.name, error: e instanceof Error ? e.message : String(e) })
+      if (failed.length >= 3) break
+    }
+  }
+  const remaining = Math.max(0, todo.length - created.length - failed.length)
+  return {
+    stock: 0, target: 0, created, failed, remaining,
+    done: remaining === 0 || failed.length >= 3,
+    note: `${created.length} drafted, ${remaining} contact(s) still to draft`,
+  }
+}
