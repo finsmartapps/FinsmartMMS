@@ -1,8 +1,8 @@
 ﻿import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { TelecallerCard } from '@/components/sales/manager/TelecallerCard'
-import { ManagerDateNav } from '@/components/sales/manager/ManagerDateNav'
-import { HubspotTeam } from '@/components/sales/manager/HubspotTeam'
+import { HubspotMonth, MonthNav } from '@/components/sales/manager/HubspotMonth'
+import { Suspense } from 'react'
 import { getActiveLogDate, todayIST, isWeekend, formatDisplayDate } from '@/lib/utils'
 import type { Profile, Activity, DailyLog, DailyLogEntry, Target, Holiday } from '@/lib/types'
 import { CalendarDays, RefreshCw, Users } from 'lucide-react'
@@ -13,7 +13,7 @@ export const revalidate = 0
 export default async function ManagerDashboard({
   searchParams,
 }: {
-  searchParams: Promise<{ date?: string }>
+  searchParams: Promise<{ date?: string; month?: string }>
 }) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -21,7 +21,9 @@ export default async function ManagerDashboard({
 
   const today = todayIST()
   const defaultDate = getActiveLogDate()
-  const { date: dateParam } = await searchParams
+  const { date: dateParam, month: monthParam } = await searchParams
+  const thisMonth = today.slice(0, 7)
+  const ym = monthParam && /^\d{4}-\d{2}$/.test(monthParam) && monthParam <= thisMonth ? monthParam : thisMonth
   // Clamp: never go into the future; default to active log date
   const activeDate = (dateParam && dateParam <= today) ? dateParam : defaultDate
   const isWeekendDay = isWeekend(activeDate)
@@ -100,7 +102,7 @@ export default async function ManagerDashboard({
             {holiday && <span className="text-[#FF9500] font-medium">· {(holiday as Holiday).label}</span>}
           </div>
           <div className="mt-2">
-            <ManagerDateNav activeDate={activeDate} todayDate={today} />
+            <MonthNav ym={ym} thisMonth={thisMonth} />
           </div>
         </div>
 
@@ -123,7 +125,9 @@ export default async function ManagerDashboard({
       </div>
 
       {/* Team activity from HubSpot */}
-      <HubspotTeam day={activeDate} />
+      <Suspense key={ym} fallback={<div className="bg-white rounded-2xl border border-[#E5E5EA] p-10 text-center text-sm text-[#6E6E73]">Reading the month from HubSpot… this takes about 15 seconds.</div>}>
+        <HubspotMonth ym={ym} />
+      </Suspense>
 
       {/* Older manual daily logs: only shown for days that actually have a submitted log */}
       {logList.length > 0 && (
