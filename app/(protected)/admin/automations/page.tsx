@@ -131,6 +131,7 @@ export default async function AutomationsPage() {
                     <div className="text-[13.5px] font-semibold text-[#1D1D1F]">{a.name}</div>
                     <div className="text-[11px] text-[#6E6E73]">{a.area} · since {a.since}</div>
                     <div className="text-[12px] text-[#4A4A4F] mt-1">{a.what}</div>
+                    <div className="text-[11px] text-[#8E8E93] mt-1"><b>Change it:</b> {a.howTo}</div>
                   </td>
                   <td className="px-4 py-3">
                     <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11.5px] font-semibold ${L.chip}`}><Icon size={13} />{st.label}</span>
