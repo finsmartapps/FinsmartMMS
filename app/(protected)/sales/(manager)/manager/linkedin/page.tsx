@@ -1,5 +1,5 @@
-﻿import { redirect } from 'next/navigation'
+import { redirect } from 'next/navigation'
 
 export default function LinkedInRedirect() {
-  redirect('/sales/manager/contacts')
+  redirect('/sales/manager')
 }

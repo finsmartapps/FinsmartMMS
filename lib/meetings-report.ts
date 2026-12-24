@@ -170,7 +170,7 @@ export function timeLabel(d: Date, timeZone: string) {
   return `${p('hour')}:${p('minute')} ${p('dayPeriod')}`
 }
 
-type Status = 'Completed' | 'Scheduled' | 'Rescheduled' | 'No show' | 'Cancelled' | 'Not logged'
+export type Status = 'Completed' | 'Scheduled' | 'Rescheduled' | 'No show' | 'Cancelled' | 'Not logged'
 const PILL: Record<Status, [string, string]> = {
   Completed: ['#e6f4ea', '#137333'],
   Scheduled: ['#e8f0fe', '#1a56c4'],
@@ -200,9 +200,11 @@ export function repOf(m: Meeting, owners: Record<string, string>, people: Contac
   return m.attendeeOwnerIds.find(isRep) ?? people.map(c => c.ownerId).find(isRep) ?? m.ownerId
 }
 
-export function buildReport(data: ReportData, now: Date, greeting: string) {
+// Meetings that count as sales meetings (internal / group / vendor ones left out), each credited to the rep and with a status.
+export function meetingRows(data: ReportData, now: Date) {
   const monthStart = monthStartIST(now)
-  const rows = data.meetings
+  void monthStart
+  return data.meetings
     .filter(m => {
       const title = m.title.toLowerCase()
       if (EXCLUDED_TITLES.some(t => title.includes(t))) return false
@@ -211,6 +213,11 @@ export function buildReport(data: ReportData, now: Date, greeting: string) {
     })
     .map(m => ({ ...m, ownerId: repOf(m, data.owners, data.contacts[m.id] ?? []), status: statusOf(m, now), people: (data.contacts[m.id] ?? []).filter(c => !isTeam(c)) }))
     .sort((a, b) => a.start.getTime() - b.start.getTime())
+}
+
+export function buildReport(data: ReportData, now: Date, greeting: string) {
+  const monthStart = monthStartIST(now)
+  const rows = meetingRows(data, now)
   type Row = (typeof rows)[number]
 
   const past = rows.filter(r => r.start >= monthStart && r.start < now)

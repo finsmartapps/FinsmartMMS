@@ -45,7 +45,6 @@ const managerGroups: NavGroup[] = [
     label: null,
     links: [
       { href: '/sales/manager',           label: 'Dashboard', icon: LayoutDashboard, module: 'dashboard' },
-      { href: '/sales/manager/contacts',  label: 'Contacts',  icon: BookUser,        module: 'contacts'  },
       { href: '/sales/manager/meetings',  label: 'Meetings',  icon: CalendarCheck,   module: 'meetings'  },
       { href: '/sales/manager/followups', label: 'Callbacks', icon: ListTodo,        module: 'callbacks' },
       { href: '/sales/manager/reports',   label: 'Reports',   icon: BarChart2,       module: 'reports'   },
@@ -59,7 +58,6 @@ const telecallerGroups: NavGroup[] = [
     label: null,
     links: [
       { href: '/sales/telecaller',           label: 'Daily Log', icon: Phone,        module: 'dashboard' },
-      { href: '/sales/telecaller/contacts',  label: 'Contacts',  icon: BookUser,     module: 'contacts'  },
       { href: '/sales/telecaller/meetings',  label: 'Meetings',  icon: CalendarCheck,module: 'meetings'  },
       { href: '/sales/telecaller/followups', label: 'Callbacks', icon: ListTodo,     module: 'callbacks' },
       { href: '/sales/telecaller/reports',   label: 'Reports',   icon: BarChart2,    module: 'reports'   },
