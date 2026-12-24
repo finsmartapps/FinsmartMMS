@@ -7,7 +7,7 @@ import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import {
   LayoutDashboard, CalendarCheck, LogOut, Menu, X, MailCheck,
-  Phone, BarChart2, ClipboardList,
+  BarChart2, ClipboardList,
   Inbox, Settings, ChevronDown, ChevronRight,
   Package, CalendarDays, Truck, FileBarChart2, Users,
   Megaphone, Trophy, LayoutList, Share2, Target, Clock, Radar, BadgeDollarSign, Activity, ArrowUpRight,
@@ -54,7 +54,6 @@ const telecallerGroups: NavGroup[] = [
   {
     label: null,
     links: [
-      { href: '/sales/telecaller',           label: 'Daily Log', icon: Phone,        module: 'dashboard' },
       { href: '/sales/telecaller/meetings',  label: 'Meetings',  icon: CalendarCheck,module: 'meetings'  },
     ],
   },
