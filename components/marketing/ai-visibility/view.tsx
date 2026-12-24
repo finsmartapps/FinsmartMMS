@@ -469,12 +469,12 @@ function Gsc({ data }: { data: Data }) {
         <p className={`${h2} mb-1`}>Pages losing Google clicks</p>
         <p className="text-[11px] text-[#AEAEB2] mb-2">Last 28 days vs the 28 before · snapshot {fmtDate(snap)}. Google AI Overviews follow these rankings.</p>
         <table className="w-full text-[12px]">
-          <thead><tr className="text-[#AEAEB2] text-[10px] uppercase"><th className="text-left pb-1">Page</th><th className="text-right pb-1">Clicks</th><th className="text-right pb-1">Before</th><th className="text-right pb-1">Pos.</th></tr></thead>
+          <thead><tr className="text-[#AEAEB2] text-[10px] uppercase"><th className="text-left pb-1">Page</th><th className="text-right pb-1 pl-5 w-[70px]">Clicks</th><th className="text-right pb-1 pl-5 w-[70px]">Before</th><th className="text-right pb-1 pl-5 w-[110px]">Pos.</th></tr></thead>
           <tbody className="divide-y divide-[#F0F0F2]">
             {losers.map(p => (
               <tr key={p.page}><td className="py-1 pr-2 max-w-[260px] truncate"><a href={p.page} target="_blank" rel="noreferrer" className="hover:text-teal-700">{shortUrl(p.page)}</a></td>
-                <td className="text-right tabular-nums">{p.clicks}</td><td className="text-right tabular-nums text-[#6E6E73]">{p.prev_clicks}</td>
-                <td className="text-right tabular-nums text-[#6E6E73]">{p.position ?? '-'}{p.prev_position ? ` (${p.prev_position})` : ''}</td></tr>
+                <td className="text-right tabular-nums pl-5">{p.clicks}</td><td className="text-right tabular-nums text-[#6E6E73] pl-5">{p.prev_clicks}</td>
+                <td className="text-right tabular-nums text-[#6E6E73] pl-5">{p.position ?? '-'}{p.prev_position ? ` (${p.prev_position})` : ''}</td></tr>
             ))}
           </tbody>
         </table>
@@ -483,11 +483,11 @@ function Gsc({ data }: { data: Data }) {
         <p className={`${h2} mb-1`}>Questions people Google before finding us</p>
         <p className="text-[11px] text-[#AEAEB2] mb-2">Question-style searches, last 28 days, by impressions.</p>
         <table className="w-full text-[12px]">
-          <thead><tr className="text-[#AEAEB2] text-[10px] uppercase"><th className="text-left pb-1">Query</th><th className="text-right pb-1">Impr.</th><th className="text-right pb-1">Clicks</th><th className="text-right pb-1">Pos.</th></tr></thead>
+          <thead><tr className="text-[#AEAEB2] text-[10px] uppercase"><th className="text-left pb-1">Query</th><th className="text-right pb-1 pl-6 w-[78px]">Impr.</th><th className="text-right pb-1 pl-6 w-[78px]">Clicks</th><th className="text-right pb-1 pl-6 w-[72px]">Pos.</th></tr></thead>
           <tbody className="divide-y divide-[#F0F0F2]">
             {queries.map(q => (
-              <tr key={q.query}><td className="py-1 pr-2">{q.query}</td><td className="text-right tabular-nums">{q.impressions}</td>
-                <td className="text-right tabular-nums">{q.clicks}</td><td className="text-right tabular-nums text-[#6E6E73]">{q.position ?? '-'}</td></tr>
+              <tr key={q.query}><td className="py-1.5 pr-2">{q.query}</td><td className="text-right tabular-nums pl-6">{q.impressions}</td>
+                <td className="text-right tabular-nums pl-6">{q.clicks}</td><td className="text-right tabular-nums text-[#6E6E73] pl-6">{q.position ?? '-'}</td></tr>
             ))}
           </tbody>
         </table>
