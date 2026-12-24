@@ -2,6 +2,7 @@
 import { redirect } from 'next/navigation'
 import { TelecallerCard } from '@/components/sales/manager/TelecallerCard'
 import { ManagerDateNav } from '@/components/sales/manager/ManagerDateNav'
+import { HubspotTeam } from '@/components/sales/manager/HubspotTeam'
 import { getActiveLogDate, todayIST, isWeekend, formatDisplayDate } from '@/lib/utils'
 import type { Profile, Activity, DailyLog, DailyLogEntry, Target, Holiday } from '@/lib/types'
 import { CalendarDays, RefreshCw, Users } from 'lucide-react'
@@ -84,8 +85,6 @@ export default async function ManagerDashboard({
   const activityList = (activities as Activity[]) ?? []
   const logList = (logs as DailyLog[]) ?? []
 
-  const submitted = logList.filter(l => l.is_submitted).length
-  const total = telecallerList.length
 
   return (
     <div className="space-y-6">
@@ -107,11 +106,10 @@ export default async function ManagerDashboard({
 
         {/* Stats + Refresh */}
         <div className="flex items-center gap-3 flex-shrink-0">
-          {/* Submission counter */}
-          <div className="bg-white border border-[#E5E5EA] rounded-2xl px-5 py-3 text-center min-w-[110px]"
+          <div className="bg-white border border-[#E5E5EA] rounded-2xl px-5 py-3 text-center max-w-[190px]"
             style={{ boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-            <p className="text-2xl font-bold gradient-brand-text">{submitted}/{total}</p>
-            <p className="text-[11px] text-[#AEAEB2] mt-0.5">Submitted today</p>
+            <p className="text-[13px] font-semibold text-[#1D1D1F]">Live from HubSpot</p>
+            <p className="text-[11px] text-[#AEAEB2] mt-0.5">US Eastern day, no manual logging</p>
           </div>
           <Link
             href={activeDate === today ? '/sales/manager' : `/sales/manager?date=${activeDate}`}
@@ -124,7 +122,13 @@ export default async function ManagerDashboard({
         </div>
       </div>
 
-      {/* Telecaller grid */}
+      {/* Team activity from HubSpot */}
+      <HubspotTeam day={activeDate} />
+
+      {/* Older manual daily logs: only shown for days that actually have a submitted log */}
+      {logList.length > 0 && (
+        <div>
+          <p className="text-[12px] font-semibold uppercase tracking-wide text-[#AEAEB2] mb-2">Manual daily logs (older method)</p>
       {telecallerList.length === 0 ? (
         <div className="text-center py-16 bg-white rounded-2xl border border-[#E5E5EA]">
           <Users size={36} className="mx-auto text-[#E5E5EA] mb-3" />
@@ -157,6 +161,9 @@ export default async function ManagerDashboard({
               />
             )
           })}
+        </div>
+      )}
+
         </div>
       )}
 

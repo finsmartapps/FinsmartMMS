@@ -10,7 +10,7 @@ export type Meeting = {
   ownerId: string
   attendeeOwnerIds: string[] // sales people attending (HubSpot hs_attendee_owner_ids)
 }
-export type Contact = { name: string; email: string; company: string }
+export type Contact = { name: string; email: string; company: string; ownerId?: string } // ownerId = HubSpot contact owner
 export type ReportData = {
   meetings: Meeting[]
   contacts: Record<string, Contact[]> // by meeting id
@@ -117,7 +117,7 @@ export async function fetchReportData(token: string, now: Date, since = monthSta
     for (const r of res.results) links.set(String(r.from.id), r.to.map(t => String(t.toObjectId)))
   }
   const people = await batchRead(token, 'contacts', [...new Set([...links.values()].flat())],
-    ['firstname', 'lastname', 'email', 'company', 'associatedcompanyid'])
+    ['firstname', 'lastname', 'email', 'company', 'associatedcompanyid', 'hubspot_owner_id'])
   const companyIds = [...people.values()].filter(p => !p.company && p.associatedcompanyid).map(p => p.associatedcompanyid!)
   const companies = await batchRead(token, 'companies', [...new Set(companyIds)], ['name'])
 
@@ -131,6 +131,7 @@ export async function fetchReportData(token: string, now: Date, since = monthSta
         name: `${p.firstname ?? ''} ${p.lastname ?? ''}`.trim() || email,
         email,
         company: p.company || companies.get(p.associatedcompanyid ?? '')?.name || '',
+        ownerId: p.hubspot_owner_id ?? undefined,
       }]
     })
   }
@@ -192,9 +193,11 @@ function statusOf(m: Meeting, now: Date): Status {
 // Website bookings are owned by the shared company account (connect@) and then forwarded to a rep, who shows up as an
 // attendee. Credit the meeting to that rep; if no rep is attached yet it stays with the shared account.
 export const isSharedOwner = (name: string) => /^finsmart accounting$/i.test(name.trim())
-export function repOf(m: Meeting, owners: Record<string, string>): string {
+// Order: attendee rep on the meeting, then the HubSpot owner of the contact the meeting is with.
+export function repOf(m: Meeting, owners: Record<string, string>, people: Contact[] = []): string {
   if (!isSharedOwner(owners[m.ownerId] ?? '')) return m.ownerId
-  return m.attendeeOwnerIds.find(id => !isSharedOwner(owners[id] ?? '')) ?? m.ownerId
+  const isRep = (id?: string) => !!id && !!owners[id] && !isSharedOwner(owners[id])
+  return m.attendeeOwnerIds.find(isRep) ?? people.map(c => c.ownerId).find(isRep) ?? m.ownerId
 }
 
 export function buildReport(data: ReportData, now: Date, greeting: string) {
@@ -206,7 +209,7 @@ export function buildReport(data: ReportData, now: Date, greeting: string) {
       const people = data.contacts[m.id] ?? []
       return people.length === 0 || people.some(c => !isTeam(c)) // staff only = internal
     })
-    .map(m => ({ ...m, ownerId: repOf(m, data.owners), status: statusOf(m, now), people: (data.contacts[m.id] ?? []).filter(c => !isTeam(c)) }))
+    .map(m => ({ ...m, ownerId: repOf(m, data.owners, data.contacts[m.id] ?? []), status: statusOf(m, now), people: (data.contacts[m.id] ?? []).filter(c => !isTeam(c)) }))
     .sort((a, b) => a.start.getTime() - b.start.getTime())
   type Row = (typeof rows)[number]
 
