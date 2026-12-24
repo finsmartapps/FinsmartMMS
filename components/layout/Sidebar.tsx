@@ -10,7 +10,7 @@ import {
   Phone, BarChart2, BookUser, ClipboardList,
   Inbox, Settings, ChevronDown, ChevronRight,
   Package, CalendarDays, Truck, FileBarChart2, Users,
-  Megaphone, Trophy, LayoutList, Share2, Target, Clock, Radar, BadgeDollarSign, Activity,
+  Megaphone, Trophy, LayoutList, Share2, Target, Clock, Radar, BadgeDollarSign, Activity, ArrowUpRight,
 } from 'lucide-react'
 
 interface NavLink {
@@ -176,7 +176,7 @@ function ModuleSection({
     <div className="mb-2">
       <button
         onClick={() => setExpanded(v => !v)}
-        className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-widest text-[#AEAEB2] hover:text-[#6E6E73] transition"
+        className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] font-bold uppercase tracking-widest text-[#6E6E73] hover:text-[#1D1D1F] transition"
       >
         <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${color}`} />
         <span className="flex-1 text-left">{label}</span>
@@ -206,7 +206,7 @@ function ModuleSection({
                   className={cn(
                     'flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium transition-colors',
                     isActive
-                      ? 'bg-[#DC2626] text-white'
+                      ? 'bg-red-50 text-[#DC2626] font-semibold'
                       : 'text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-[#F5F5F7]'
                   )}
                 >
@@ -324,7 +324,11 @@ function NavContent({
         />
       )}
       {hasPms && (
-        <a href="/pms" className="mx-3 mb-2 mt-1 flex items-center gap-2 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 px-3 py-2 text-[13px] font-semibold text-white shadow-sm">Finsmart Projects →</a>
+        <a href="/pms" className="mb-2 w-full flex items-center gap-2 px-3 py-1.5 text-[11px] font-bold uppercase tracking-widest text-[#6E6E73] hover:text-[#1D1D1F] transition">
+          <span className="w-1.5 h-1.5 rounded-full flex-shrink-0 bg-rose-500" />
+          <span className="flex-1 text-left">Projects</span>
+          <ArrowUpRight size={12} />
+        </a>
       )}
       {(isAdmin || isManager) && (
         <ModuleSection
