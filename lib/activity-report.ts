@@ -2,7 +2,7 @@
 // Calls, emails and meetings come from HubSpot; LinkedIn messages and leave are typed by the reps in the
 // Sales Activity Tracker workbook on the shared drive. Same rules as the tracker:
 //   target = 100 - 12.5 x (meetings held + LinkedIn hours), and only yesterday's shortfall is carried forward.
-// A work day is one shift, whatever the calendar date. A US Eastern day contains both reps' full shifts.
+// A work day is one shift, whatever the calendar date. A US Eastern day contains every rep's full shift.
 
 import * as XLSX from 'xlsx'
 import { accessToken } from './ai-visibility/gsc'
@@ -11,7 +11,7 @@ import {
   type Contact, type Meeting, type Page, type Props, type ReportData,
 } from './meetings-report'
 
-export type Rep = { key: string; ownerId: string; firstName: string; sheet: string; zone: string; zoneLabel: string; shift: (day: string) => string }
+export type Rep = { key: string; ownerId: string; firstName: string; sheet: string; zone: string; zoneLabel: string; shift: (day: string) => string; firstDay?: string } // firstDay: no report on earlier days
 
 export const REPS: Rep[] = [
   {
@@ -21,6 +21,11 @@ export const REPS: Rep[] = [
   {
     key: 'nathan', ownerId: '168377410', firstName: 'Nathan', sheet: 'Nathan', zone: 'Pacific/Honolulu', zoneLabel: 'Hawaii time',
     shift: () => '6 AM to 3 PM Hawaii time',
+  },
+  {
+    key: 'rajesh', ownerId: '174791165', firstName: 'Rajesh', sheet: 'Rajesh', zone: 'Asia/Kolkata', zoneLabel: 'IST',
+    shift: day => `5 PM IST to 2 AM IST on ${shortDay(addDays(day, 1), false)}`,
+    firstDay: '2026-12-29', // joined on 28 Dec; the first full shift is the 29th
   },
 ]
 

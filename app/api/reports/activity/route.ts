@@ -11,12 +11,12 @@ import { fetchReportData } from '@/lib/meetings-report'
 // Environment variables:
 //   HUBSPOT_TOKEN                       read-only HubSpot key; also needs the emails read scope
 //   DRIVE_SERVICE_ACCOUNT_JSON          Google service account key file (whole JSON); share the tracker folder with it (Viewer)
-//   ACTIVITY_REPORT_TO_PIYUSH, ACTIVITY_REPORT_TO_NATHAN   recipients. A rep with no address is skipped.
+//   ACTIVITY_REPORT_TO_PIYUSH, _TO_NATHAN, _TO_RAJESH   recipients. A rep with no address is skipped.
 //   ACTIVITY_REPORT_CC                  optional, comma separated
 //   ACTIVITY_REPORT_ALERT_TO            optional, told when a report could not be made
 //   CRON_SECRET                         required
 //
-// ?preview=piyush or ?preview=nathan returns that email as a web page and sends nothing.
+// ?preview=piyush, nathan or rajesh returns that email as a web page and sends nothing.
 
 export const maxDuration = 60
 
@@ -39,18 +39,19 @@ async function run(req: NextRequest) {
     : REPS.filter(r => r.key === preview)
   if (!reps.length) return NextResponse.json({ error: 'No matching rep, or no recipients are set' }, { status: 400 })
 
+  const days = reportDays(now)
+  const due = preview === null ? reps.filter(r => !r.firstDay || days.previous >= r.firstDay) : reps
   const sent: Record<string, unknown> = {}
   const failed: Record<string, string> = {}
   try {
     const token = process.env.HUBSPOT_TOKEN
     if (!token) throw new Error('HUBSPOT_TOKEN is not set')
-    const days = reportDays(now)
     const [data, workbook] = await Promise.all([
       fetchReportData(token, now, startOfDayET(days.previous)),
       downloadWorkbook(days.previous),
     ])
 
-    for (const rep of reps) {
+    for (const rep of due) {
       try {
         const email = buildActivityEmail({
           rep, now, days, data,
@@ -71,7 +72,7 @@ async function run(req: NextRequest) {
       }
     }
   } catch (e) {
-    for (const rep of reps) failed[rep.key] = text(e)
+    for (const rep of due) failed[rep.key] = text(e)
   }
 
   if (!Object.keys(failed).length) return NextResponse.json({ ok: true, sent })
