@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { track } from '@/lib/activity-app'
 import { Eye, EyeOff, Loader2, CheckCircle } from 'lucide-react'
 
 export default function LoginPage() {
@@ -66,6 +67,8 @@ export default function LoginPage() {
       setLoading(false)
       return
     }
+
+    await track('login')
 
     if (profile.has_sales) {
       router.push(profile.role === 'manager' || profile.role === 'admin' ? '/sales/manager' : '/sales/telecaller')

@@ -272,6 +272,8 @@ export function SocialView({ project }: { project: Project }) {
   const db = useMemo(() => createClient(), [])
   const [posts, setPosts] = useState<SocialPost[]>([])
   const [loaded, setLoaded] = useState(false)
+  const [planning, setPlanning] = useState(false)
+  const [planMsg, setPlanMsg] = useState('')
   const [filter, setFilter] = useState<Filter>('todo')
   const [err, setErr] = useState('')
   const [flash, setFlash] = useState<Record<string, 'saving' | 'saved' | 'error'>>({})
@@ -357,11 +359,22 @@ export function SocialView({ project }: { project: Project }) {
     await load()
   }
 
+  // Fills the empty working days of the next 2 weeks; when they are all planned, carries on for 2 weeks after the last planned day
   const planNext14 = async () => {
-    const rows = nextWeekdays(10)
-      .filter(d => !(byDate.get(d) ?? []).length)
-      .map(d => ({ project_id: project.id, post_date: d, created_by: me.id, owner_id: me.id }))
-    if (rows.length) { await db.from('pms_social_posts').insert(rows); await load() }
+    if (planning) return
+    setPlanning(true); setPlanMsg('')
+    const latest = await fetchSocialPosts(db, project.id)   // fresh copy, a teammate may have planned already
+    const taken = new Set(latest.map(p => p.post_date))
+    let days = nextWeekdays(10).filter(d => !taken.has(d))
+    if (!days.length) {
+      const last = [...taken].sort().pop()!
+      days = nextWeekdays(10, addDays(parseISO(last), 1))
+    }
+    const { error } = await db.from('pms_social_posts').insert(days.map(d => ({ project_id: project.id, post_date: d, created_by: me.id, owner_id: me.id })))
+    await load()
+    setPlanning(false)
+    setPlanMsg(error ? 'Could not add the days. Please try again.' : `Added ${days.length} ${days.length === 1 ? 'day' : 'days'}: ${format(parseISO(days[0]), 'd MMM')}${days.length > 1 ? ` to ${format(parseISO(days[days.length - 1]), 'd MMM')}` : ''}`)
+    setTimeout(() => setPlanMsg(''), 8000)
   }
 
   const remove = async (p: SocialPost) => {
@@ -410,8 +423,9 @@ export function SocialView({ project }: { project: Project }) {
           </button>
         ))}
         <div className="ml-auto flex gap-2">
-          <button onClick={planNext14} className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50" title="Add an empty row for each working day (Mon to Fri) in the next 2 weeks that has no post">
-            <CalendarPlus size={15} /> Plan next 2 weeks
+          {planMsg && <span role="status" className={`text-sm font-semibold ${planMsg.startsWith('Could') ? 'text-red-600' : 'text-emerald-700'}`}>{planMsg}</span>}
+          <button onClick={planNext14} disabled={planning} className="disabled:opacity-60 flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50" title="Adds a row for each empty working day (Mon to Fri) in the next 2 weeks. If those are all planned, adds the 2 weeks after your last planned day.">
+            {planning ? <Loader2 size={15} className="animate-spin" /> : <CalendarPlus size={15} />} Plan next 2 weeks
           </button>
           <button onClick={() => addPost()} className="flex items-center gap-1.5 rounded-lg bg-gradient-to-br from-red-600 to-orange-500 px-3.5 py-1.5 text-sm font-semibold text-white shadow-sm">
             <Plus size={15} /> Add post

@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { createClient } from '@/lib/supabase/server'
 import { Nunito, Nunito_Sans } from 'next/font/google'
+import { ActivityBeacon } from '@/components/ActivityBeacon'
 import { PmsShell } from '@/components/pms/PmsShell'
 
 const nunitoSans = Nunito_Sans({ subsets: ['latin'], variable: '--font-nunito-sans', display: 'swap' })
@@ -35,5 +36,5 @@ export default async function PmsLayout({ children }: { children: React.ReactNod
     )
   }
 
-  return <div className={fontVars}><PmsShell me={{ id: user.id, name: profile.name, isAdmin: profile.role === 'admin', hasMms: Boolean(profile.has_sales || profile.has_marketing || profile.has_warehouse || profile.has_advocacy || profile.has_ms_social || profile.has_account_pursuit) }}>{children}</PmsShell></div>
+  return <div className={fontVars}><ActivityBeacon /><PmsShell me={{ id: user.id, name: profile.name, isAdmin: profile.role === 'admin', hasMms: Boolean(profile.has_sales || profile.has_marketing || profile.has_warehouse || profile.has_advocacy || profile.has_ms_social || profile.has_account_pursuit) }}>{children}</PmsShell></div>
 }

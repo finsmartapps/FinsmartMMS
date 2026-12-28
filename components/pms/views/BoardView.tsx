@@ -67,7 +67,7 @@ export function BoardView({ project, sections, tasks, reload }: { project: Proje
       <div className="flex gap-4 overflow-x-auto px-4 pb-24 pt-2 md:px-8">
         {cols.map(c => (
           <Column key={c.id ?? 'none'} id={c.id} name={c.name} tasks={all.filter(t => (c.id ? t.section_id === c.id : !t.section_id)).sort((a, b) => a.position - b.position)}
-            onAdd={async (title, due_date, assignee_id) => { await createTask(db, { title, project_id: project.id, section_id: c.id, due_date, assignee_id: assignee_id || null, position: nextPosition(all.filter(t => t.section_id === c.id)) }, me.id); if (assignee_id && assignee_id !== me.id) await db.from('pms_notifications').insert({ user_id: assignee_id, actor_id: me.id, type: 'assigned', message: `${me.name} assigned you "${title}"` }); reload(); bump() }} />
+            onAdd={async (title, due_date, assignee_id) => { const created = await createTask(db, { title, project_id: project.id, section_id: c.id, due_date, assignee_id: assignee_id || null, position: nextPosition(all.filter(t => t.section_id === c.id)) }, me.id); if (assignee_id && assignee_id !== me.id) await db.from('pms_notifications').insert({ user_id: assignee_id, actor_id: me.id, task_id: created?.id ?? null, type: 'assigned', message: `${me.name} assigned you "${title}"` }); reload(); bump() }} />
         ))}
         <div className="w-72 shrink-0">
           <input value={newSection} onChange={e => setNewSection(e.target.value)} onKeyDown={e => e.key === 'Enter' && addSection()} placeholder="+ Add section"

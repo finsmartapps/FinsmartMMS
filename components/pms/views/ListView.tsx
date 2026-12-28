@@ -72,9 +72,9 @@ export function ListView({ project, sections, tasks, reload }: { project: Projec
     setPrios({ ...prios, [key]: '' })
     setMissing(null)
     const assignee_id = (key in whos ? whos[key] : me.id) || null
-    await createTask(db, { title, project_id: project.id, section_id: sectionId, assignee_id, due_date, priority, position: nextPosition(items) }, me.id)
+    const created = await createTask(db, { title, project_id: project.id, section_id: sectionId, assignee_id, due_date, priority, position: nextPosition(items) }, me.id)
     if (assignee_id && assignee_id !== me.id) {
-      await db.from('pms_notifications').insert({ user_id: assignee_id, actor_id: me.id, type: 'assigned', message: `${me.name} assigned you "${title}"` })
+      await db.from('pms_notifications').insert({ user_id: assignee_id, actor_id: me.id, task_id: created?.id ?? null, type: 'assigned', message: `${me.name} assigned you "${title}"` })
     }
     reload(); bump()
   }

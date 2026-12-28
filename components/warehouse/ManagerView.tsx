@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { track } from '@/lib/activity-app'
 import {
   Warehouse, LogOut, CheckCircle2, Truck, CalendarDays,
   Hash, ChevronDown, ChevronUp, Clock, PackageCheck,
@@ -281,6 +282,7 @@ export default function ManagerView() {
 
   const handleSignOut = async () => {
     const supabase = createClient()
+    await track('logout')
     await supabase.auth.signOut()
     router.push('/login')
   }

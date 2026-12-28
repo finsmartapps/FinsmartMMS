@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { ActivityBeacon } from '@/components/ActivityBeacon'
 import { Sidebar } from '@/components/layout/Sidebar'
 
 export default async function ProtectedLayout({ children }: { children: React.ReactNode }) {
@@ -18,7 +19,7 @@ export default async function ProtectedLayout({ children }: { children: React.Re
 
   // Warehouse-only users (warehouse_user) get a clean full-screen view without the sidebar
   if (profile.role === 'warehouse_user') {
-    return <div className="min-h-screen bg-slate-50">{children}</div>
+    return <div className="min-h-screen bg-slate-50"><ActivityBeacon />{children}</div>
   }
 
   // Fetch sales module permissions only if user has sales access
@@ -36,6 +37,7 @@ export default async function ProtectedLayout({ children }: { children: React.Re
 
   return (
     <div className="flex min-h-screen bg-[#F5F5F7]">
+      <ActivityBeacon />
       <Sidebar
         userName={profile.name}
         salesRole={profile.role}

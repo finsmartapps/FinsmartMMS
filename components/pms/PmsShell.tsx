@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { BarChart3, Bell, CheckCircle2, Home, LayoutGrid, LogOut, Menu, Plus, Search, Users, X, ArrowLeft, ChevronDown, ChevronRight } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { track } from '@/lib/activity-app'
 import { createProject, createTask, nextPosition } from '@/lib/pms/data'
 import { PROJECT_COLORS } from '@/lib/pms/types'
 import type { Task } from '@/lib/pms/types'
@@ -164,7 +165,7 @@ function Sidebar() {
           </Link>
         )}
         <button
-          onClick={async () => { await createClient().auth.signOut(); window.location.href = '/login' }}
+          onClick={async () => { await track('logout'); await createClient().auth.signOut(); window.location.href = '/login' }}
           className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white"
         >
           <LogOut size={14} /> Log out
@@ -311,9 +312,9 @@ function QuickAdd({ onClose }: { onClose: () => void }) {
       const { data } = await db.from('pms_sections').select('id').eq('project_id', projectId).order('position').limit(1)
       section_id = data?.[0]?.id ?? null
     }
-    await createTask(db, { title: title.trim(), project_id: projectId || null, section_id, assignee_id: assignee || null, due_date: due, position }, me.id)
+    const created = await createTask(db, { title: title.trim(), project_id: projectId || null, section_id, assignee_id: assignee || null, due_date: due, position }, me.id)
     if (assignee && assignee !== me.id) {
-      await db.from('pms_notifications').insert({ user_id: assignee, actor_id: me.id, type: 'assigned', message: `${me.name} assigned you "${title.trim()}"` })
+      await db.from('pms_notifications').insert({ user_id: assignee, actor_id: me.id, task_id: created?.id ?? null, type: 'assigned', message: `${me.name} assigned you "${title.trim()}"` })
     }
     setSaving(false)
     bump()

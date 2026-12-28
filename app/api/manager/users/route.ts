@@ -106,7 +106,10 @@ export async function DELETE(req: NextRequest) {
   const { id } = await req.json()
   if (!id) return NextResponse.json({ error: 'ID required.' }, { status: 400 })
   if (id === user.id) return NextResponse.json({ error: 'You cannot delete your own account.' }, { status: 400 })
+  const supabase = await createClient()
+  const { data: gone } = await supabase.from('profiles').select('name').eq('id', id).maybeSingle()
   const { error } = await authAdmin.auth.admin.deleteUser(id)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  await supabase.rpc('log_admin_action', { p_kind: 'delete', p_item: 'user', p_label: gone?.name ?? 'Unknown user' })
   return NextResponse.json({ success: true })
 }

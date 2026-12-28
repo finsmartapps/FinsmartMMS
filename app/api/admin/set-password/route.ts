@@ -26,7 +26,7 @@ export async function POST(req: Request) {
   const db = await createAdminClient()
   const { data: profile, error: profileError } = await db
     .from('profiles')
-    .select('id')
+    .select('id, name')
     .ilike('email', email.trim())
     .single()
 
@@ -37,6 +37,7 @@ export async function POST(req: Request) {
   const authAdmin = createAuthAdminClient()
   const { error: updateError } = await authAdmin.auth.admin.updateUserById(profile.id, { password })
   if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 })
+  await (await createClient()).rpc('log_admin_action', { p_kind: 'update', p_item: 'password', p_label: profile.name })
 
   return NextResponse.json({ success: true })
 }

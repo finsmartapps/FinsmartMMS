@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { track } from '@/lib/activity-app'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import {
@@ -10,7 +11,7 @@ import {
   BarChart2, ClipboardList,
   Inbox, Settings, ChevronDown, ChevronRight,
   Package, CalendarDays, Truck, FileBarChart2, Users,
-  Megaphone, Trophy, LayoutList, Share2, Target, Clock, Radar, BadgeDollarSign, Activity, ArrowUpRight,
+  Megaphone, Trophy, LayoutList, Share2, Target, Clock, Radar, BadgeDollarSign, Activity, ArrowUpRight, History,
 } from 'lucide-react'
 
 interface NavLink {
@@ -97,6 +98,7 @@ const adminGroups: NavGroup[] = [
     links: [
       { href: '/admin/users', label: 'Users & Access', icon: Users },
       { href: '/admin/automations', label: 'Automations', icon: Activity },
+      { href: '/admin/activity', label: 'User Activity', icon: History },
     ],
   },
 ]
@@ -107,6 +109,7 @@ const managerAdminGroups: NavGroup[] = [
     links: [
       { href: '/settings', label: 'Users & Access', icon: Users },
       { href: '/admin/automations', label: 'Automations', icon: Activity },
+      { href: '/admin/activity', label: 'User Activity', icon: History },
     ],
   },
 ]
@@ -413,6 +416,7 @@ export function Sidebar({
   async function handleLogout() {
     setLoggingOut(true)
     const supabase = createClient()
+    await track('logout')
     await supabase.auth.signOut()
     router.push('/login')
     router.refresh()
