@@ -312,7 +312,7 @@ ${heading('1. Month-to-date meetings')}
 ${table(past)}
 ${heading('2. Upcoming meetings')}
 ${table(upcoming)}
-<p style="font-size:11px;color:#80868b;margin:24px 0 0 0">Source: HubSpot Meetings. Excludes internal meetings, &ldquo;Connect with Maanoj&rdquo;, &ldquo;Calendly: Smart Outsourcing Talk&rdquo;, group meetings (team huddles, BNI chapter meetings) and Reevo. This is an automated email, sent every morning at about 9:00 AM IST.</p>
+<p style="font-size:11px;color:#80868b;margin:24px 0 0 0">Source: HubSpot Meetings. Excludes internal meetings, &ldquo;Connect with Maanoj&rdquo;, &ldquo;Calendly: Smart Outsourcing Talk&rdquo;, group meetings (team huddles, BNI chapter meetings) and Reevo. This is an automated email, sent Monday to Friday at about 9:00 AM IST.</p>
 </td></tr></table></td></tr></table>`
 
   return {

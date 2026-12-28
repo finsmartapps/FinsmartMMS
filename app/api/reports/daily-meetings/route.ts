@@ -3,7 +3,7 @@ import { withRunLog } from '@/lib/automation-log'
 import { sendEmail } from '@/lib/email'
 import { buildReport, fetchReportData } from '@/lib/meetings-report'
 
-// Daily Meetings Report, emailed every morning by Vercel Cron (see vercel.json).
+// Daily Meetings Report, emailed Monday to Friday by Vercel Cron (see vercel.json).
 //
 // Environment variables:
 //   HUBSPOT_TOKEN             read-only HubSpot private app key

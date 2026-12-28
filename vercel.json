@@ -19,7 +19,7 @@
     },
     {
       "path": "/api/reports/daily-meetings",
-      "schedule": "30 3 * * *"
+      "schedule": "30 3 * * 1-5"
     },
     {
       "path": "/api/reports/activity",
