@@ -114,6 +114,12 @@ export function nextPosition(items: { position: number }[]): number {
   return items.length ? Math.max(...items.map(i => i.position)) + 1 : 1
 }
 
+// Social media posts not yet posted where this person is a collaborator (shown in My tasks)
+export async function fetchCollabPosts(db: Db, userId: string): Promise<SocialPost[]> {
+  const { data } = await db.from('pms_social_posts').select('*').contains('collaborator_ids', [userId]).neq('status', 'posted').order('post_date')
+  return (data ?? []) as SocialPost[]
+}
+
 export async function fetchSocialPosts(db: Db, projectId: string): Promise<SocialPost[]> {
   const { data } = await db.from('pms_social_posts').select('*').eq('project_id', projectId).order('post_date').limit(2000)
   return (data ?? []) as SocialPost[]
