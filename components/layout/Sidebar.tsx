@@ -11,7 +11,7 @@ import {
   BarChart2, ClipboardList,
   Inbox, Settings, ChevronDown, ChevronRight,
   Package, CalendarDays, Truck, FileBarChart2, Users,
-  Megaphone, Trophy, LayoutList, Share2, Target, Clock, Radar, BadgeDollarSign, Activity, ArrowUpRight, History,
+  Megaphone, Trophy, LayoutList, Share2, Target, Clock, Radar, BadgeDollarSign, Activity, ArrowUpRight,
 } from 'lucide-react'
 
 interface NavLink {
@@ -98,7 +98,6 @@ const adminGroups: NavGroup[] = [
     links: [
       { href: '/admin/users', label: 'Users & Access', icon: Users },
       { href: '/admin/automations', label: 'Automations', icon: Activity },
-      { href: '/admin/activity', label: 'User Activity', icon: History },
     ],
   },
 ]
@@ -109,7 +108,6 @@ const managerAdminGroups: NavGroup[] = [
     links: [
       { href: '/settings', label: 'Users & Access', icon: Users },
       { href: '/admin/automations', label: 'Automations', icon: Activity },
-      { href: '/admin/activity', label: 'User Activity', icon: History },
     ],
   },
 ]

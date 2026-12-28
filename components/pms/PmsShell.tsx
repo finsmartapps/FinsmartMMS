@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { BarChart3, Bell, CheckCircle2, Home, LayoutGrid, LogOut, Menu, Plus, Search, Users, X, ArrowLeft, ChevronDown, ChevronRight } from 'lucide-react'
+import { BarChart3, Bell, CheckCircle2, History, Home, LayoutGrid, LogOut, Menu, Plus, Search, Users, X, ArrowLeft, ChevronDown, ChevronRight } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { track } from '@/lib/activity-app'
 import { createProject, createTask, nextPosition } from '@/lib/pms/data'
@@ -14,7 +14,7 @@ import { TaskPanel } from './TaskPanel'
 import { Avatar } from './Bits'
 import { SortableNav } from './SortableNav'
 
-export function PmsShell({ me, children }: { me: { id: string; name: string; isAdmin: boolean; hasMms: boolean }; children: React.ReactNode }) {
+export function PmsShell({ me, children }: { me: { id: string; name: string; isAdmin: boolean; canSeeActivity: boolean; hasMms: boolean }; children: React.ReactNode }) {
   return (
     <Suspense fallback={<div className="min-h-screen bg-white" />}>
       <PmsProvider me={me}>
@@ -114,6 +114,7 @@ function Sidebar() {
         <NavLink href="/pms/inbox" icon={<Bell size={17} />} label="Inbox" badge={unread} />
         <NavLink href="/pms/dashboard" icon={<BarChart3 size={17} />} label="Dashboard" />
         <NavLink href="/pms/workload" icon={<Users size={17} />} label="Workload" />
+        {me.canSeeActivity && <NavLink href="/pms/activity" icon={<History size={17} />} label="User activity" />}
       </nav>
 
       <div className="mt-3 min-h-0 flex-1 overflow-y-auto px-3 pb-2">

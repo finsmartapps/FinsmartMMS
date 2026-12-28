@@ -36,5 +36,5 @@ export default async function PmsLayout({ children }: { children: React.ReactNod
     )
   }
 
-  return <div className={fontVars}><ActivityBeacon /><PmsShell me={{ id: user.id, name: profile.name, isAdmin: profile.role === 'admin', hasMms: Boolean(profile.has_sales || profile.has_marketing || profile.has_warehouse || profile.has_advocacy || profile.has_ms_social || profile.has_account_pursuit) }}>{children}</PmsShell></div>
+  return <div className={fontVars}><ActivityBeacon /><PmsShell me={{ id: user.id, name: profile.name, isAdmin: profile.role === 'admin', canSeeActivity: ['admin', 'manager'].includes(profile.role ?? ''), hasMms: Boolean(profile.has_sales || profile.has_marketing || profile.has_warehouse || profile.has_advocacy || profile.has_ms_social || profile.has_account_pursuit) }}>{children}</PmsShell></div>
 }
