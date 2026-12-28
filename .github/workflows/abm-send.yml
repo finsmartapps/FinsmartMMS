@@ -13,6 +13,11 @@ on:
     - cron: '*/15 12-22 * * 1-5'   # UTC; the app checks the real send window in its own timezone
   workflow_dispatch:
 
+# Only one send job at a time: two running together could email the same person twice.
+concurrency:
+  group: abm-email-sending
+  cancel-in-progress: false
+
 jobs:
   send:
     runs-on: ubuntu-latest

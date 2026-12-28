@@ -10,6 +10,11 @@ on:
     - cron: '5 14 28 12 *'   # 14:05 UTC = 9:05 AM ET; fires once a year, guarded below
   workflow_dispatch:
 
+# Only one send job at a time: two running together could email the same person twice.
+concurrency:
+  group: abm-email-sending
+  cancel-in-progress: false
+
 jobs:
   send-all:
     runs-on: ubuntu-latest

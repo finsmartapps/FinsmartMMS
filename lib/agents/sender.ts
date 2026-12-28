@@ -11,6 +11,9 @@ import type { AbmAgentSettings } from '@/lib/account-pursuit/types'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Db = any
 
+const SENDING = 'sending'
+const NOT_CLAIMED = `send_error.is.null,send_error.neq.${SENDING}`
+
 export interface SendOutcome { draftId: string; status: 'sent' | 'skipped' | 'failed'; reason?: string }
 export interface SendRun { sent: number; remainingToday: number; note: string; outcomes: SendOutcome[] }
 
@@ -76,6 +79,12 @@ async function deliverOne(db: Db, draft: any, settings: AbmAgentSettings, startI
     }
   }
 
+  // Claim the draft just before sending. Several timers can overlap, and only one of them may win,
+  // otherwise the same person gets the email twice. A run that dies mid-send leaves the claim in place on purpose.
+  const { data: claimed, error: claimError } = await db.from('abm_drafts').update({ send_error: SENDING })
+    .eq('id', draft.id).eq('status', 'approved').or(NOT_CLAIMED).select('id')
+  if (claimError || !claimed?.length) return { draftId: draft.id, status: 'skipped', reason: claimError?.message ?? 'another run is already sending this one' }
+
   let messageId = ''
   try {
     const r = await sendPlain({ to, subject, text: draft.body, html: htmlFromPlain(draft.body, settings.sender_name), fromName: settings.sender_name, inReplyTo, references })
@@ -127,7 +136,7 @@ export async function sendApprovedDrafts(db: Db, opts: { limit?: number; draftId
   const remaining = Math.max(0, cap - already)
   if (remaining === 0) return { sent: 0, remainingToday: 0, note: `daily cap of ${cap} reached${cap < settings.daily_cap ? ' (warm-up limit, it rises each week)' : ''}`, outcomes: [] }
 
-  let q = db.from('abm_drafts').select('*').eq('status', 'approved').eq('channel', 'email').order('approved_at', { ascending: true })
+  let q = db.from('abm_drafts').select('*').eq('status', 'approved').eq('channel', 'email').or(NOT_CLAIMED).order('approved_at', { ascending: true })
   if (opts.draftId) q = q.eq('id', opts.draftId)
   const { data: drafts } = await q.limit(Math.min(remaining, opts.limit ?? 5))
 
