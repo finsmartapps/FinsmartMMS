@@ -9,6 +9,7 @@ import { STATUS_META } from '@/lib/pms/types'
 import type { Section, Task } from '@/lib/pms/types'
 import { usePms } from '@/components/pms/PmsContext'
 import { Pill } from '@/components/pms/Bits'
+import { DeleteProject } from '@/components/pms/DeleteProject'
 import { ListView } from '@/components/pms/views/ListView'
 import { BoardView } from '@/components/pms/views/BoardView'
 import { CalendarView } from '@/components/pms/views/CalendarView'
@@ -74,6 +75,7 @@ export default function ProjectPage() {
               className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700" title="Archive project"
             ><Archive size={16} /></button>
           )}
+          <DeleteProject project={project} />
         </div>
 
         {project.kind === 'social' ? <div className="mt-3 border-b border-slate-300" /> : (
