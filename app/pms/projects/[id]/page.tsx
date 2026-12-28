@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { Archive, BarChart3, CalendarDays, GanttChartSquare, KanbanSquare, List } from 'lucide-react'
+import { Archive, ArchiveRestore, BarChart3, CalendarDays, GanttChartSquare, KanbanSquare, List } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { fetchProjectData } from '@/lib/pms/data'
 import { STATUS_META } from '@/lib/pms/types'
@@ -63,10 +63,17 @@ export default function ProjectPage() {
             className="min-w-0 flex-1 rounded-lg bg-transparent px-1 font-[family-name:var(--font-nunito)] text-xl font-semibold tracking-tight text-slate-900 outline-none focus:bg-slate-100"
           />
           <Pill label={st.label} color={st.color} bg={st.bg} />
-          <button
-            onClick={async () => { if (confirm('Archive this project? It will be hidden from the sidebar.')) { await db.from('pms_projects').update({ is_archived: true }).eq('id', id); await refreshProjects(); router.push('/pms') } }}
-            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700" title="Archive project"
-          ><Archive size={16} /></button>
+          {project.is_archived ? (
+            <button
+              onClick={async () => { await db.from('pms_projects').update({ is_archived: false }).eq('id', id); await refreshProjects() }}
+              className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100" title="Move back to the active list"
+            ><ArchiveRestore size={14} />Archived · Restore</button>
+          ) : (
+            <button
+              onClick={async () => { if (confirm('Archive this project? It moves to Archived in the left menu. You can restore it any time.')) { await db.from('pms_projects').update({ is_archived: true }).eq('id', id); await refreshProjects(); router.push('/pms') } }}
+              className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700" title="Archive project"
+            ><Archive size={16} /></button>
+          )}
         </div>
 
         {project.kind === 'social' ? <div className="mt-3 border-b border-slate-300" /> : (

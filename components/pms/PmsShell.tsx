@@ -91,9 +91,10 @@ function Sidebar() {
   }
   const live = byOrder(projects.filter(p => !p.is_archived && p.kind !== 'social'))
   const social = byOrder(projects.filter(p => !p.is_archived && p.kind === 'social'))
-  const [shut, setShut] = useState<{ projects?: boolean; social?: boolean }>({})
+  const archived = projects.filter(p => p.is_archived).sort((a, b) => a.name.localeCompare(b.name))
+  const [shut, setShut] = useState<{ projects?: boolean; social?: boolean; archived?: boolean }>({})
   useEffect(() => { try { setShut(JSON.parse(localStorage.getItem('pms-nav-shut') ?? '{}')) } catch { /* ignore */ } }, [])
-  const toggleGroup = (k: 'projects' | 'social') => setShut(prev => { const n = { ...prev, [k]: !prev[k] }; try { localStorage.setItem('pms-nav-shut', JSON.stringify(n)) } catch { /* ignore */ } return n })
+  const toggleGroup = (k: 'projects' | 'social' | 'archived') => setShut(prev => { const n = { ...prev, [k]: !prev[k] }; try { localStorage.setItem('pms-nav-shut', JSON.stringify(n)) } catch { /* ignore */ } return n })
 
   return (
     <div className="flex h-full flex-col">
@@ -135,6 +136,24 @@ function Sidebar() {
         <div className="mt-1 space-y-0.5">
         {!shut.social && <SortableNav items={social} pathname={pathname} onReorder={saveOrder} />}
         {!shut.social && social.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">No channels yet. Add LinkedIn, Instagram, Facebook.</p>}
+        </div>
+
+        <div className="mt-3 flex items-center px-2 py-0.5">
+          <button onClick={() => toggleGroup('archived')} className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 hover:text-white">
+            {shut.archived ? <ChevronRight size={13} /> : <ChevronDown size={13} />}Archived <span className="font-semibold text-slate-500">{archived.length}</span>
+          </button>
+        </div>
+        <div className="mt-1 space-y-0.5">
+        {!shut.archived && archived.map(p => {
+          const active = pathname === `/pms/projects/${p.id}`
+          return (
+            <Link key={p.id} href={`/pms/projects/${p.id}`} className={`flex items-center gap-2.5 rounded-lg py-1 pl-5 pr-3 text-sm transition-colors ${active ? 'bg-white/15 font-semibold text-white' : 'text-slate-400 hover:bg-white/10 hover:text-white'}`}>
+              <span className="h-2.5 w-2.5 shrink-0 rounded-[4px] opacity-60" style={{ background: p.color }} />
+              <span className="truncate">{p.name}</span>
+            </Link>
+          )
+        })}
+        {!shut.archived && archived.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">Nothing archived.</p>}
         </div>
       </div>
 
