@@ -2,21 +2,29 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { isPast, isToday, parseISO } from 'date-fns'
+import { X } from 'lucide-react'
+import { differenceInCalendarDays, format, isPast, isToday, parseISO } from 'date-fns'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { createClient } from '@/lib/supabase/client'
 import { fetchAllTasks } from '@/lib/pms/data'
 import { STATUS_META } from '@/lib/pms/types'
 import type { Task } from '@/lib/pms/types'
 import { usePms } from '@/components/pms/PmsContext'
-import { Pill } from '@/components/pms/Bits'
+import { Avatar, Pill } from '@/components/pms/Bits'
 import { Stat } from '@/components/pms/views/OverviewView'
 
 export default function DashboardPage() {
-  const { projects, team, version } = usePms()
+  const { projects, team, member, openTask, taskId, version } = usePms()
   const db = useMemo(() => createClient(), [])
   const [tasks, setTasks] = useState<Task[]>([])
+  const [showOverdue, setShowOverdue] = useState(false)
   useEffect(() => { fetchAllTasks(db).then(setTasks) }, [db, version])
+  useEffect(() => {
+    // Escape closes an open task first, then the popup
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !taskId) setShowOverdue(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [taskId])
 
   const live = projects.filter(p => !p.is_archived)
   const open = tasks.filter(t => !t.completed)
@@ -38,7 +46,11 @@ export default function DashboardPage() {
       <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Active projects" value={live.length} />
         <Stat label="Open tasks" value={open.length} />
-        <Stat label="Overdue" value={overdue.length} tone={overdue.length ? 'text-red-600' : undefined} />
+        {overdue.length > 0 ? (
+          <button onClick={() => setShowOverdue(true)} title="See overdue tasks" className="rounded-xl text-left transition hover:-translate-y-0.5 hover:shadow-md">
+            <Stat label="Overdue" value={overdue.length} tone="text-red-600" />
+          </button>
+        ) : <Stat label="Overdue" value={0} />}
         <Stat label="Completed" value={doneCount} tone="text-emerald-600" />
       </div>
 
@@ -84,6 +96,39 @@ export default function DashboardPage() {
           </tbody>
         </table>
       </div>
+
+      {showOverdue && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-slate-900/40" onClick={() => setShowOverdue(false)} />
+          <div role="dialog" aria-modal="true" aria-label="Overdue tasks" className="relative flex max-h-[80vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+              <h2 className="text-base font-semibold text-slate-900">Overdue tasks <span className="text-red-600">{overdue.length}</span></h2>
+              <button onClick={() => setShowOverdue(false)} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900" aria-label="Close"><X size={18} /></button>
+            </div>
+            <div className="overflow-y-auto">
+              {[...overdue].sort((a, b) => a.due_date!.localeCompare(b.due_date!)).map(t => {
+                const p = projects.find(x => x.id === t.project_id)
+                const who = member(t.assignee_id)
+                const days = differenceInCalendarDays(new Date(), parseISO(t.due_date!))
+                return (
+                  <button key={t.id} onClick={() => openTask(t.id)} className="flex w-full items-center gap-3 border-b border-slate-100 px-5 py-3 text-left hover:bg-slate-50">
+                    <Avatar m={who} size={28} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-slate-900">{t.title}</span>
+                      <span className="block truncate text-xs text-slate-500">{who?.name ?? 'Unassigned'}{p ? ` · ${p.name}` : ''}</span>
+                    </span>
+                    <span className="shrink-0 text-right text-xs">
+                      <span className="block font-semibold text-red-600">{days} {days === 1 ? 'day' : 'days'} late</span>
+                      <span className="block text-slate-500">Due {format(parseISO(t.due_date!), 'd MMM')}</span>
+                    </span>
+                  </button>
+                )
+              })}
+              {overdue.length === 0 && <p className="px-5 py-8 text-center text-sm text-slate-500">Nothing overdue.</p>}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
