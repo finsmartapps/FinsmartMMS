@@ -60,6 +60,17 @@ export function TaskPanel() {
     return () => window.removeEventListener('keydown', onKey)
   }, [taskId, closeTask])
 
+  // All hooks must stay above the early return below, or opening a task crashes the page.
+  const subIds = subs.map(x => x.id).join(',')
+  useEffect(() => {
+    if (!subIds) { setSubF({}); return }
+    db.from('pms_task_followers').select('task_id,user_id').in('task_id', subIds.split(',')).then(({ data }: { data: { task_id: string; user_id: string }[] | null }) => {
+      const m: Record<string, string[]> = {}
+      for (const r of data ?? []) (m[r.task_id] ??= []).push(r.user_id)
+      setSubF(m)
+    })
+  }, [subIds, db])
+
   if (!taskId) return null
 
   const patch = async (p: Partial<Task>) => {
@@ -78,16 +89,6 @@ export function TaskPanel() {
       await notify(db, { user_id: assignee, actor_id: me.id, task_id: task!.id, type: 'assigned', message: `${me.name} assigned you "${task!.title}"` })
     }
   }
-
-  const subIds = subs.map(x => x.id).join(',')
-  useEffect(() => {
-    if (!subIds) { setSubF({}); return }
-    db.from('pms_task_followers').select('task_id,user_id').in('task_id', subIds.split(',')).then(({ data }: { data: { task_id: string; user_id: string }[] | null }) => {
-      const m: Record<string, string[]> = {}
-      for (const r of data ?? []) (m[r.task_id] ??= []).push(r.user_id)
-      setSubF(m)
-    })
-  }, [subIds, db])
 
   const addSub = async () => {
     const t = newSub.trim()
