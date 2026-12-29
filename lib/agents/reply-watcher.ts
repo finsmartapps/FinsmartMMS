@@ -68,6 +68,8 @@ async function findContactForMessage(db: Db, p: ParsedMail, isDsn: boolean, from
     }
     return null
   }
+  // A newsletter from a contact is not an answer to us (their mailing list may include our address).
+  if (p.headerLines.some(h => h.key === 'list-unsubscribe')) return null
   // 3. a contact we have emailed writes from their own address (new thread / lost headers)
   if (fromAddr) {
     const { data } = await db.from('abm_contacts').select('id').ilike('email', fromAddr).limit(1)
