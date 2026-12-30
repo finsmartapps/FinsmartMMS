@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { labelOf, ROLE_GROUPS, STEPS, type Contact, type Finding, type Firm } from '@/lib/engagement/core'
 import { Card, ErrorNote, Field, inputCls, Loading, OutLink, Page, primary, secondary, Select, useCtx } from '@/components/engagement/ui'
+import { CustomerNotice } from '@/components/engagement/customer'
 import { Findings } from '@/components/engagement/findings'
 import { ContactForm } from '@/components/engagement/contact-form'
 
@@ -37,6 +38,7 @@ export default function FirmPage() {
   return (
     <Page title={firm.name} sub={<span className="flex gap-4"><OutLink href={firm.website}>Website</OutLink><OutLink href={firm.linkedin_url}>LinkedIn page</OutLink></span>} actions={<Link className={secondary} href="/engagement/firms">All firms</Link>}>
       <ErrorNote>{error}</ErrorNote>
+      <CustomerNotice firmId={firm.id} firmName={firm.name} />
       <div className="space-y-4">
         <Card title="Research steps" hint="Tick a step when it is finished. It counts for every contact at this firm.">
           <ul className="space-y-2.5">{CHECKS.map(([col, key]) => <li key={col}><label className="flex items-start gap-2.5 text-[13px] text-[#1D1D1F]"><input type="checkbox" className="h-4 w-4 mt-0.5 accent-violet-600" checked={!!firm[col]} onChange={e => void save({ [col]: e.target.checked ? new Date().toISOString() : null })} /><span><b>{STEPS.find(s => s.key === key)!.label}</b><span className="block text-[12.5px] text-[#6E6E73]">{HINTS[key]}</span></span></label></li>)}</ul>

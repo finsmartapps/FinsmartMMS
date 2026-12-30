@@ -7,6 +7,7 @@ import { ArrowLeft, Check, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { addWorkingDays, CONNECTIONS, daysBetween, fmtDay, isClear, isWorking, labelOf, ROLE_GROUPS, ROUTES, STATUSES, STEPS, stepsDone, todayIST, TOUCH_KINDS, type Contact, type Draft, type Finding, type StepKey, type Touch } from '@/lib/engagement/core'
 import { Card, Empty, ErrorNote, Field, inputCls, Loading, NextStepFields, OutLink, Page, primary, secondary, Select, Tag, useCtx } from '@/components/engagement/ui'
+import { CustomerNotice } from '@/components/engagement/customer'
 import { Findings } from '@/components/engagement/findings'
 import { DRAFT_SELECT, DraftCard, NewDraft } from '@/components/engagement/draft-card'
 import { NextStepDialog, type Outcome } from '@/components/engagement/next-step-dialog'
@@ -93,6 +94,7 @@ export default function ContactPage() {
         <OutLink href={c.linkedin_url}>LinkedIn profile</OutLink>{c.email && <span className="break-all">{c.email}</span>}{c.phone && <span>{c.phone}</span>}{c.location && <span>{c.location}</span>}
         {c.batch && <span>Batch {c.batch}</span>}{c.met_in_person && <span className="font-semibold text-violet-700">Met Maanoj in person{c.met_where && `: ${c.met_where}`}</span>}
       </div>
+      <CustomerNotice firmId={firm.id} firmName={firm.name} />
       {overlap && !overlap.stopped && <p className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-[13px] text-amber-900"><b>Also in Account Pursuit.</b> {overlap.last_email_at ? `This person got a cold email on ${fmtDay(overlap.last_email_at)}. ` : 'This person is on the cold email list. '}{overlap.waiting > 0 && `${overlap.waiting} more waiting there. `}Please check with Chirag before contacting them, so they do not hear from us twice.</p>}
       {c.status_note && !isWorking(c) && <p className="mb-4 text-[13px] text-[#48484A]"><b>{labelOf(STATUSES, c.status)}:</b> {c.status_note}</p>}
 

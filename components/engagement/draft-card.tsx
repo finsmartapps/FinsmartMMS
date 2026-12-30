@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { addWorkingDays, AFTER_POST, CONNECT_NOTE_LIMIT, DRAFT_STATUSES, fmtDay, KINDS, labelOf, todayIST, type Contact, type Draft, type Kind } from '@/lib/engagement/core'
+import { CustomerBadge } from './customer'
 import { CopyButton, ErrorNote, Field, inputCls, Modal, OutLink, primary, secondary, Select, Tag, type Ctx } from './ui'
 
 const tooLong = (k: string, body: string) => k === 'connection_note' && body.trim().length > CONNECT_NOTE_LIMIT
@@ -72,7 +73,7 @@ export function DraftCard({ draft, ctx, onChanged, showContact = true }: { draft
         {draft.posted_at && <span className="text-[12px] text-[#6E6E73]">{fmtDay(draft.posted_at)}</span>}
       </div>
       {showContact && (draft.contact
-        ? <p className="text-[13px] text-[#48484A] mb-2"><Link className="font-semibold hover:text-violet-700 hover:underline" href={`/engagement/contacts/${draft.contact.id}`}>{draft.contact.name}</Link>{[draft.contact.title, draft.contact.firm?.name].filter(Boolean).map(x => `, ${x}`).join('')}</p>
+        ? <p className="text-[13px] text-[#48484A] mb-2"><Link className="font-semibold hover:text-violet-700 hover:underline" href={`/engagement/contacts/${draft.contact.id}`}>{draft.contact.name}</Link>{[draft.contact.title, draft.contact.firm?.name].filter(Boolean).map(x => `, ${x}`).join('')}<CustomerBadge firmId={draft.contact.firm_id} /></p>
         : <p className="text-[13px] text-[#48484A] mb-2">{draft.title}</p>)}
       <ErrorNote>{error}</ErrorNote>
       {draft.status === 'changes' && draft.review_note && <p className="mb-2 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-[13px] text-rose-900"><b>Change asked:</b> {draft.review_note}</p>}
@@ -113,4 +114,4 @@ export function DraftCard({ draft, ctx, onChanged, showContact = true }: { draft
     </article>
   )
 }
-export const DRAFT_SELECT = '*, contact:eng_contacts(id, name, title, linkedin_url, email, firm:eng_firms(name))'
+export const DRAFT_SELECT = '*, contact:eng_contacts(id, firm_id, name, title, linkedin_url, email, firm:eng_firms(name))'

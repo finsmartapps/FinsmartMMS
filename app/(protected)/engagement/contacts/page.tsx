@@ -7,6 +7,7 @@ import { Plus, Search, Upload } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { CONNECTIONS, fmtDay, isWorking, STATUSES, STEPS, stepsDone, todayIST, type Contact } from '@/lib/engagement/core'
 import { Card, Empty, ErrorNote, inputCls, Loading, Page, primary, secondary, Select, Tag, useCtx } from '@/components/engagement/ui'
+import { CustomerBadge, CustomerCheckFailed } from '@/components/engagement/customer'
 import { ContactForm } from '@/components/engagement/contact-form'
 import { ImportDialog } from '@/components/engagement/import-dialog'
 
@@ -49,6 +50,7 @@ function Contacts() {
   return (
     <Page wide title="Contacts" sub={`${list.length} of ${rows.length} contacts`} actions={<><button className={secondary} onClick={() => setImporting(true)}><Upload size={15} />Import list</button><button className={primary} onClick={() => setAdding(true)}><Plus size={15} />Add contact</button></>}>
       <ErrorNote>{error}</ErrorNote>
+      <CustomerCheckFailed />
       <div className="grid sm:grid-cols-[1fr_200px_160px] gap-2 mb-4">
         <div className="relative"><Search size={15} className="absolute left-3 top-2.5 text-[#6E6E73]" /><input aria-label="Search contacts" className={`${inputCls} pl-9`} placeholder="Search name, title or firm" value={q} onChange={e => setQ(e.target.value)} /></div>
         <Select label="Which contacts" list={SHOW} value={show} onChange={v => filter('show', v)} />
@@ -63,7 +65,7 @@ function Contacts() {
                 const s = stepsDone(c, c.firm, drafted.has(c.id)), n = STEPS.filter(x => s[x.key]).length, open = STEPS.find(x => !s[x.key])
                 return (
                   <tr key={c.id} className="hover:bg-[#FAFAFC] align-top">
-                    <td className="px-4 py-3 min-w-[230px]"><Link href={`/engagement/contacts/${c.id}`} className="font-semibold text-[#1D1D1F] hover:text-violet-700 hover:underline">{c.name}</Link>{c.met_in_person && <span className="ml-1.5 text-[11px] font-semibold text-violet-700 bg-violet-50 px-1.5 py-0.5 rounded-full">Met</span>}<span className="block text-[12px] text-[#6E6E73]">{[c.title, c.firm?.name].filter(Boolean).join(', ')}</span></td>
+                    <td className="px-4 py-3 min-w-[230px]"><Link href={`/engagement/contacts/${c.id}`} className="font-semibold text-[#1D1D1F] hover:text-violet-700 hover:underline">{c.name}</Link><CustomerBadge firmId={c.firm_id} />{c.met_in_person && <span className="ml-1.5 text-[11px] font-semibold text-violet-700 bg-violet-50 px-1.5 py-0.5 rounded-full">Met</span>}<span className="block text-[12px] text-[#6E6E73]">{[c.title, c.firm?.name].filter(Boolean).join(', ')}</span></td>
                     <td className="px-4 py-3 tabular-nums">{c.batch ?? '—'}</td>
                     <td className="px-4 py-3 min-w-[150px]"><span className="font-semibold tabular-nums">{n} of 7</span><span className="block text-[12px] text-[#6E6E73]">{open ? open.label : 'All done'}</span></td>
                     <td className="px-4 py-3"><Tag list={CONNECTIONS} value={c.connection_status} /></td>

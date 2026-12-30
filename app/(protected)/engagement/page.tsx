@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { addWorkingDays, CONNECTIONS, daysBetween, fmtDay, isWorking, reminderOwner, todayIST, type Contact } from '@/lib/engagement/core'
 import { Card, Empty, ErrorNote, Loading, Page, primary, secondary, Tag, useCtx } from '@/components/engagement/ui'
+import { CustomerBadge, CustomerCheckFailed } from '@/components/engagement/customer'
 import { NextStepDialog } from '@/components/engagement/next-step-dialog'
 
 type DraftLite = { id: string; status: string }
@@ -64,6 +65,7 @@ export default function TodayPage() {
         {([[false, 'Mine'], [true, 'Everyone']] as const).map(([v, l]) => <button key={l} aria-pressed={all === v} onClick={() => setEveryone(v)} className={`px-3 py-1.5 rounded-[10px] text-[13px] font-semibold ${all === v ? 'bg-violet-600 text-white' : 'text-[#48484A]'}`}>{l}</button>)}
       </div>}>
       <ErrorNote>{error}</ErrorNote>
+      <CustomerCheckFailed />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         {cards.map(c => <Link key={c.label} href={c.href} className={`rounded-2xl border p-4 transition hover:border-violet-400 ${c.hot && c.n > 0 ? 'bg-violet-50 border-violet-300' : 'bg-white border-[#E5E5EA]'}`}><span className="block text-[22px] font-bold text-[#1D1D1F] tabular-nums">{c.n}</span><span className="text-[12.5px] text-[#48484A]">{c.label}</span></Link>)}
       </div>
@@ -77,7 +79,7 @@ export default function TodayPage() {
                 <li key={c.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                   <Link href={`/engagement/contacts/${c.id}`} className="flex-1 min-w-[220px] group">
                     <span className="block text-[13.5px] font-semibold text-[#1D1D1F] group-hover:text-violet-700">{c.next_action}</span>
-                    <span className="block text-[12.5px] text-[#6E6E73]">{c.name}, {c.firm?.name}</span>
+                    <span className="block text-[12.5px] text-[#6E6E73]">{c.name}, {c.firm?.name}<CustomerBadge firmId={c.firm_id} /></span>
                     <span className="flex flex-wrap items-center gap-2 mt-1 text-[12px] text-[#6E6E73]"><Tag list={CONNECTIONS} value={c.connection_status} /><span className={g.title === 'Overdue' ? 'text-rose-700 font-semibold' : ''}>{fmtDay(c.next_action_date)}</span>{all && <span>{ctx.people.find(p => p.id === reminderOwner(c, ctx.team))?.name}</span>}</span>
                   </Link>
                   <button className={secondary} onClick={() => snooze(c, 1)}>+1 day</button>

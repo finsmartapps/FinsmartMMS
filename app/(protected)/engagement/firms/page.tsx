@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import type { Firm } from '@/lib/engagement/core'
+import { CustomerBadge, CustomerCheckFailed } from '@/components/engagement/customer'
 import { Card, Empty, ErrorNote, inputCls, Loading, Page } from '@/components/engagement/ui'
 
 type Row = Firm & { contacts: { id: string }[]; findings: { id: string }[] }
@@ -25,10 +26,11 @@ export default function FirmsPage() {
   return (
     <Page title="Firms" sub={`${rows.filter(f => done(f) === 3).length} of ${rows.length} firms researched. Each firm is researched once for all its contacts.`}>
       <ErrorNote>{error}</ErrorNote>
+      <CustomerCheckFailed />
       <div className="flex flex-wrap items-center gap-4 mb-4"><input aria-label="Search firms" placeholder="Search firms" className={`${inputCls} max-w-xs`} value={q} onChange={e => setQ(e.target.value)} /><label className="flex items-center gap-2 text-[13px] text-[#48484A]"><input type="checkbox" className="h-4 w-4 accent-violet-600" checked={open} onChange={e => setOpen(e.target.checked)} />Only firms still to research</label></div>
       {list.length === 0 ? <Card><Empty>No firms here.</Empty></Card> : (
         <ul className="bg-white border border-[#E5E5EA] rounded-2xl divide-y divide-[#F2F2F7]">
-          {list.map(f => <li key={f.id}><Link href={`/engagement/firms/${f.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-[#FAFAFC]"><span className="flex-1 min-w-[200px]"><span className="block text-[13.5px] font-semibold text-[#1D1D1F]">{f.name}</span><span className="text-[12.5px] text-[#6E6E73]">{[f.kind === 'pe_platform' ? 'PE platform' : null, f.state, f.size].filter(Boolean).join(', ')}</span></span><span className="text-[12.5px] text-[#48484A]">{f.contacts.length} {f.contacts.length === 1 ? 'contact' : 'contacts'}, {f.findings.length} {f.findings.length === 1 ? 'finding' : 'findings'}</span><span className={`text-[12px] font-semibold px-2 py-0.5 rounded-full ${done(f) === 3 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-700'}`}>{done(f)} of 3 steps</span></Link></li>)}
+          {list.map(f => <li key={f.id}><Link href={`/engagement/firms/${f.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-[#FAFAFC]"><span className="flex-1 min-w-[200px]"><span className="block text-[13.5px] font-semibold text-[#1D1D1F]">{f.name}<CustomerBadge firmId={f.id} /></span><span className="text-[12.5px] text-[#6E6E73]">{[f.kind === 'pe_platform' ? 'PE platform' : null, f.state, f.size].filter(Boolean).join(', ')}</span></span><span className="text-[12.5px] text-[#48484A]">{f.contacts.length} {f.contacts.length === 1 ? 'contact' : 'contacts'}, {f.findings.length} {f.findings.length === 1 ? 'finding' : 'findings'}</span><span className={`text-[12px] font-semibold px-2 py-0.5 rounded-full ${done(f) === 3 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-700'}`}>{done(f)} of 3 steps</span></Link></li>)}
         </ul>
       )}
     </Page>

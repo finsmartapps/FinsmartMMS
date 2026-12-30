@@ -27,7 +27,7 @@ export interface Finding {
 export interface Draft {
   id: string; contact_id: string | null; idea_id: string | null; kind: Kind; title: string; body: string; target_url: string | null; status: DraftStatus
   review_note: string | null; submitted_at: string | null; reviewed_at: string | null; posted_at: string | null; created_by: string | null; created_at: string
-  contact?: { id: string; name: string; title: string | null; linkedin_url: string | null; email: string | null; firm: { name: string } | null } | null
+  contact?: { id: string; firm_id: string; name: string; title: string | null; linkedin_url: string | null; email: string | null; firm: { name: string } | null } | null
 }
 export interface Touch { id: string; contact_id: string; kind: string; title: string; body: string | null; link: string | null; happened_on: string; created_at: string }
 export interface Idea {
