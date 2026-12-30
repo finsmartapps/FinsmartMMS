@@ -5,7 +5,7 @@ import Link from 'next/link'
 
 const input = 'w-full border border-[#D1D1D6] rounded-xl px-3 py-2.5 text-[14px] text-[#1D1D1F] bg-white focus:outline-none focus:border-[#DC2626] focus:ring-2 focus:ring-[#DC2626]/10'
 
-/** First visit of a newly added person. The link is /welcome#<user id>.<token>; the part after # never reaches server logs. */
+/** Set a password from an emailed link: a newly added person, or anyone who used "Forgot password?". The link is /welcome#<user id>.<token>; the part after # never reaches server logs. */
 export default function WelcomePage() {
   const [password, setPassword] = useState('')
   const [again, setAgain] = useState('')
