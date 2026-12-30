@@ -71,7 +71,7 @@ async function run(req: NextRequest) {
   }
 
   let emailed = 0
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://finsmart-mms-hazel.vercel.app'
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://finsmarthq.vercel.app'
   const ownerIds = new Set<string>([...byOwner.keys(), ...[...pendingByOwner.keys()].filter(id => owners.has(id))])
   for (const ownerId of ownerIds) {
     const items = byOwner.get(ownerId) ?? []

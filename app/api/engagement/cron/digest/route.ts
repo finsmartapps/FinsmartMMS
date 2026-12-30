@@ -20,7 +20,7 @@ async function run(req: NextRequest) {
   ])
   const bad = c.error ?? d.error ?? t.error ?? p.error
   if (bad) return NextResponse.json({ error: bad.message }, { status: 500 })
-  const mails = buildDigest(c.data as unknown as Contact[], d.data as DigestDraft[], t.data as Team, p.data as DigestPerson[], today, process.env.NEXT_PUBLIC_APP_URL || 'https://finsmart-mms-hazel.vercel.app')
+  const mails = buildDigest(c.data as unknown as Contact[], d.data as DigestDraft[], t.data as Team, p.data as DigestPerson[], today, process.env.NEXT_PUBLIC_APP_URL || 'https://finsmarthq.vercel.app')
   if (new URL(req.url).searchParams.get('preview') === '1') return NextResponse.json({ preview: mails.map(m => ({ to: m.to, subject: m.subject })) })
   let failed = 0
   for (const m of mails) try { await sendEmail(m) } catch { failed++ }

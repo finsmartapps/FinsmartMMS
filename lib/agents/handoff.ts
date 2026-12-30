@@ -63,7 +63,7 @@ export async function handoffToHubSpot(db: Db, contact: any, account: any, cls: 
     // 2) one note with the whole conversation
     const { data: msgs } = await db.from('abm_messages').select('direction, channel, subject, body, occurred_at').eq('contact_id', contact.id).eq('channel', 'email').order('occurred_at', { ascending: true })
     const thread = (msgs ?? []).map((m: any) => `<p><b>${m.direction === 'sent' ? 'We wrote' : `${esc(name)} wrote`}</b> · ${new Date(m.occurred_at).toISOString().slice(0, 10)}${m.subject ? ` · ${esc(m.subject)}` : ''}<br>${esc(String(m.body ?? '')).slice(0, 1500).replace(/\n/g, '<br>')}</p>`).join('<hr>')
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://finsmart-mms-hazel.vercel.app'
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://finsmarthq.vercel.app'
     const noteBody = `<p><b>Outreach reply (${esc(cls)}):</b> ${esc(summary)}</p><p>Account: ${esc(account?.name ?? '')}. Full conversation in the app: ${appUrl}/account-pursuit/contacts/${contact.id}</p><hr>${thread}`
     const note = await hs(token, '/crm/v3/objects/notes', {
       properties: { hs_note_body: noteBody, hs_timestamp: new Date().toISOString(), ...(ownerId ? { hubspot_owner_id: ownerId } : {}) },

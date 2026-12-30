@@ -7,7 +7,7 @@ import { createAuthAdminClient } from '@/lib/supabase/server'
 const MINUTE = 60_000
 const VALID_FOR = 60 * MINUTE
 // Fixed on the server. Never build the link from the request's Host header: a forged one would leak the token.
-const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://finsmart-mms-hazel.vercel.app').replace(/\/$/, '')
+const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://finsmarthq.vercel.app').replace(/\/$/, '')
 
 type Reset = { hash: string; exp: number; sent?: number[] }
 
