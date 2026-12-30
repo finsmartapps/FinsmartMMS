@@ -19,6 +19,12 @@ function scoreCls(n: number | null) {
   return 'bg-rose-50 text-rose-700'
 }
 
+// Set when an approved email is on hold until a later day.
+function holdDate(r: Row): string | null {
+  const t = r.variant?.send_after
+  return typeof t === 'string' && new Date(t) > new Date() ? fmtDate(t) : null
+}
+
 export default function ApprovalsPage() {
   const [rows, setRows] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
@@ -79,6 +85,7 @@ export default function ApprovalsPage() {
               {r.contact?.job_title && <span className="text-[11px] text-[#6E6E73]">{r.contact.job_title}</span>}
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700">Email {r.sequence_step}</span>
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 ${scoreCls(r.qa_score)}`}><ShieldCheck size={10} /> QA {r.qa_score ?? '-'}</span>
+              {holdDate(r) && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">Sends {holdDate(r)}</span>}
             </div>
             <p className="text-[12px] text-[#6E6E73] flex items-center gap-1 mt-0.5"><Building2 size={11} /> {r.account?.name ?? ''} · {r.contact?.email ?? 'no email'} · {fmtDate(r.created_at)}</p>
             <p className="text-[13px] font-semibold text-[#1D1D1F] mt-2">{r.subject}</p>

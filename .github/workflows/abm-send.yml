@@ -35,7 +35,13 @@ jobs:
             case "$out" in *"more waiting"*) continue ;; *) break ;; esac
           done
           # 1. send a few APPROVED emails, so a slow follow-up writer can never block sending
-          curl -sS --fail-with-body -m 90 -H "Authorization: Bearer $SECRET" "$BASE/api/account-pursuit/cron/send"; echo
+          #    Each call sends up to 5. GitHub fires this job only a few times a day, so keep calling until the
+          #    app says there is nothing left, the daily cap is reached or the window is closed.
+          for i in 1 2 3 4 5; do
+            out=$(curl -sS --fail-with-body -m 90 -H "Authorization: Bearer $SECRET" "$BASE/api/account-pursuit/cron/send") || { echo "$out"; exit 1; }
+            echo "$out" | cut -c1-300
+            case "$out" in *'"note":"ok"'*) sleep 2 ;; *) break ;; esac
+          done
           # 2. then queue follow-up drafts (touch 2 / 3) for people who have not replied; they wait for your approval.
           #    Each call writes 1 draft (an AI call takes ~30s), so call it a few times. A timeout here is not an error for the run.
           for i in 1 2 3 4 5 6 7 8 9 10 11 12; do

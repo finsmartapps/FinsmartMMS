@@ -137,7 +137,9 @@ export async function sendApprovedDrafts(db: Db, opts: { limit?: number; draftId
   if (remaining === 0) return { sent: 0, remainingToday: 0, note: `daily cap of ${cap} reached${cap < settings.daily_cap ? ' (warm-up limit, it rises each week)' : ''}`, outcomes: [] }
 
   let q = db.from('abm_drafts').select('*').eq('status', 'approved').eq('channel', 'email').or(NOT_CLAIMED).order('approved_at', { ascending: true })
+  // variant.send_after (UTC ISO time) holds an approved draft until then. "Send now" on one draft overrides it.
   if (opts.draftId) q = q.eq('id', opts.draftId)
+  else q = q.or(`variant->>send_after.is.null,variant->>send_after.lte.${new Date().toISOString()}`)
   const { data: drafts } = await q.limit(Math.min(remaining, opts.limit ?? 5))
 
   const outcomes: SendOutcome[] = []
