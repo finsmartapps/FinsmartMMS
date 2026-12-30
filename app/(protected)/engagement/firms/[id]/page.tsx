@@ -91,7 +91,7 @@ function Details({ firm, save }: { firm: Firm; save: (f: Partial<Firm>) => Promi
         {area('unknowns', 'Unknowns', 'What we still need to find out')}{area('suggested_next_step', 'Suggested next step')}
         <div className="sm:col-span-2">{area('notes', 'Notes')}</div>
       </div>
-      {dirty && <div className="sticky bottom-3 mt-4 flex items-center gap-3 rounded-xl border border-[#E5E5EA] bg-white p-3 shadow-lg"><button className={primary} onClick={submit}>Save</button><span className="text-[12.5px] text-amber-800">Not saved yet</span></div>}
+      {dirty && <div className="fixed bottom-5 right-5 z-40 flex items-center gap-3 rounded-xl border border-[#E5E5EA] bg-white p-3 shadow-lg"><button className={primary} onClick={submit}>Save</button><span className="text-[12.5px] text-amber-800">Not saved yet</span></div>}
     </Card>
   )
 }
