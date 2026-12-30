@@ -35,6 +35,7 @@ HOW YOU WRITE
 - Do not write your own name in the body (the signature already carries it). Say "I'm with Finsmart Accounting" or "At Finsmart Accounting we...".
 - End with ONE specific question the reader can answer in a single line. Vague asks such as "open to a thought?" are not allowed.
 - Write numbers as digits (140, not one hundred forty). Use the firm's real name when it is a real name.
+- Never start the body with the reader's name: the greeting above it already has it.
 - Do NOT write a greeting line (like "Hi Sam,") and do NOT write a sign-off or signature. Those are added separately.
 
 THE CALL-TO-ACTION LINE (separate from the body, written by you)
@@ -111,6 +112,14 @@ export function stripSignoff(core: string, senderName: string): string {
   return lines.join('\n').trim()
 }
 
+// The greeting is added in code, but models often open the body with the name again ("Salim, I know...").
+export function stripLeadingName(core: string, firstName: string): string {
+  const name = firstName.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  if (!name) return core.trim()
+  const rest = core.trim().replace(new RegExp(`^(?:(?:hi|hello|hey|dear)\\s+)?${name}\\s*,\\s*`, 'i'), '')
+  return rest.charAt(0).toUpperCase() + rest.slice(1)
+}
+
 const FALLBACK_CTA = [
   'Would it be possible to connect over a quick call to discuss this?',
   'I would be happy to connect with you to understand how your team handles this.',
@@ -124,5 +133,5 @@ export function assemble(core: string, firstName: string, brief: Brief, s: AbmAg
   // The writer supplies a relevant lead-in sentence; the link itself is always added in code. Bad or missing lead-in -> safe fallback.
   const lead = cta && ctaOk(cta) ? cta.replace(/[\s:,;]+$/, '').replace(/([^.?])$/, '$1.') : FALLBACK_CTA[(firstName.length + brief.step) % FALLBACK_CTA.length]
   const link = process.env.ABM_MEETING_LINK || 'https://finsmartaccounting.com/schedule-a-call/'
-  return `${greeting}\n\n${stripSignoff(core, s.sender_name)}\n\n${lead}\n${LINK_LEAD[(firstName.length + brief.step) % LINK_LEAD.length]} ${link}\n\nRegards,\n${signature}`
+  return `${greeting}\n\n${stripLeadingName(stripSignoff(core, s.sender_name), firstName)}\n\n${lead}\n${LINK_LEAD[(firstName.length + brief.step) % LINK_LEAD.length]} ${link}\n\nRegards,\n${signature}`
 }
