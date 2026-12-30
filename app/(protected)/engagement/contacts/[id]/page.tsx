@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { ArrowLeft, Check, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import { addWorkingDays, CONNECTIONS, daysBetween, fmtDay, isClear, isWorking, labelOf, ROLE_GROUPS, ROUTES, STATUSES, STEPS, stepsDone, todayIST, TOUCH_KINDS, type Contact, type Draft, type Finding, type StepKey, type Touch } from '@/lib/engagement/core'
+import { addWorkingDays, CONNECTIONS, daysBetween, fmtDay, isClear, isWorking, labelOf, OUTSOURCING, PURPOSES, ROLE_GROUPS, ROUTES, STATUSES, STEPS, stepsDone, todayIST, TOUCH_KINDS, type Contact, type Draft, type Finding, type StepKey, type Touch } from '@/lib/engagement/core'
 import { Card, Empty, ErrorNote, Field, inputCls, Loading, NextStepFields, OutLink, Page, primary, secondary, Select, Tag, useCtx } from '@/components/engagement/ui'
 import { CustomerNotice } from '@/components/engagement/customer'
 import { Findings } from '@/components/engagement/findings'
@@ -14,7 +14,7 @@ import { NextStepDialog, type Outcome } from '@/components/engagement/next-step-
 import { ContactForm } from '@/components/engagement/contact-form'
 
 type Overlap = { contact_id: string; last_email_at: string | null; waiting: number; stopped: boolean }
-type HubSpot = { found: boolean; owner?: string | null; stage?: string | null; lastContacted?: string | null; notes?: number }
+type HubSpot = { found: boolean; owner?: string | null; stage?: string | null; lastContacted?: string | null; notes?: number; url?: string | null }
 
 const FirmColumn: Partial<Record<StepKey, 'website_done_at' | 'capacity_done_at' | 'people_done_at'>> = { website: 'website_done_at', capacity: 'capacity_done_at', people: 'people_done_at' }
 
@@ -90,12 +90,14 @@ export default function ContactPage() {
       actions={<><button className={secondary} onClick={() => router.back()}><ArrowLeft size={14} />Back</button><button className={secondary} onClick={() => setEditing(true)}>Edit details</button><button className={primary} onClick={() => setDrafting(true)}><Plus size={15} />New draft</button></>}>
       <ErrorNote>{error}</ErrorNote>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-[#48484A] mb-4">
-        <Tag list={STATUSES} value={c.status} /><Tag list={CONNECTIONS} value={c.connection_status} />
+        <Tag list={PURPOSES} value={c.purpose} /><Tag list={STATUSES} value={c.status} /><Tag list={CONNECTIONS} value={c.connection_status} />
         <OutLink href={c.linkedin_url}>LinkedIn profile</OutLink>{c.email && <span className="break-all">{c.email}</span>}{c.phone && <span>{c.phone}</span>}{c.location && <span>{c.location}</span>}
         {c.batch && <span>Batch {c.batch}</span>}{c.met_in_person && <span className="font-semibold text-violet-700">Met Maanoj in person{c.met_where && `: ${c.met_where}`}</span>}
       </div>
       <CustomerNotice firmId={firm.id} firmName={firm.name} />
       {overlap && !overlap.stopped && <p className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-[13px] text-amber-900"><b>Also in Account Pursuit.</b> {overlap.last_email_at ? `This person got a cold email on ${fmtDay(overlap.last_email_at)}. ` : 'This person is on the cold email list. '}{overlap.waiting > 0 && `${overlap.waiting} more waiting there. `}Please check with Chirag before contacting them, so they do not hear from us twice.</p>}
+      {c.purpose_note && <p className="mb-3 text-[13px] text-[#48484A]"><b>{c.purpose ? labelOf(PURPOSES, c.purpose) : 'Purpose'}:</b> {c.purpose_note}</p>}
+      {c.flag && <p className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-900"><b>Flag:</b> {c.flag}</p>}
       {c.status_note && !isWorking(c) && <p className="mb-4 text-[13px] text-[#48484A]"><b>{labelOf(STATUSES, c.status)}:</b> {c.status_note}</p>}
 
       <div className="grid lg:grid-cols-[1fr_330px] gap-4 items-start">
@@ -112,7 +114,8 @@ export default function ContactPage() {
           </Card>
 
           <Card title={`Firm research: ${firm.name}`} right={<Link href={`/engagement/firms/${firm.id}`} className="text-[13px] font-semibold text-violet-700 hover:underline whitespace-nowrap">Edit firm</Link>}>
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[13px] mb-3">{([['Size', firm.size], ['Ownership', firm.ownership], ['Practices', firm.practices], ['Offshore team', firm.offshore === 'unknown' ? 'Unknown' : firm.offshore === 'yes' ? 'Yes' : 'No']] as const).map(([k, v]) => <div key={k}><dt className="text-[12px] text-[#6E6E73]">{k}</dt><dd className="text-[#1D1D1F] break-words">{v || 'Not filled in'}</dd></div>)}</dl>
+            {firm.bottom_line && <p className="mb-3 text-[13.5px] font-semibold text-[#1D1D1F]">{firm.bottom_line}</p>}
+            <dl className="grid sm:grid-cols-2 gap-x-4 gap-y-2 text-[13px] mb-3">{([['Size', firm.size], ['Key services', firm.practices], ['Vacancies', firm.vacancies], ['Acquisitions and expansion', firm.expansion], ['Outsourcing status', firm.outsourcing_status && labelOf(OUTSOURCING, firm.outsourcing_status)], ['Offshore evidence', firm.offshore_evidence], ['Tax leaders', firm.tax_leaders], ['CAS leaders', firm.cas_leaders], ['Unknowns', firm.unknowns], ['Suggested next step', firm.suggested_next_step]] as const).map(([k, v]) => <div key={k}><dt className="text-[12px] text-[#6E6E73]">{k}</dt><dd className="text-[#1D1D1F] break-words">{v || 'Not filled in'}</dd></div>)}</dl>
             <Findings firmId={firm.id} rows={shared} topics={['news', 'vacancy', 'acquisition', 'expansion', 'offshore', 'portfolio', 'other']} ctx={ctx} onChanged={load} />
           </Card>
 
@@ -143,7 +146,7 @@ export default function ContactPage() {
           </Card>}
           <Card title="HubSpot" hint="Read only. Nothing is sent to HubSpot.">
             {hub === null ? <p className="text-[13px] text-[#6E6E73]">Reading…</p> : typeof hub === 'string' ? <p className="text-[13px] text-[#6E6E73]">{hub}</p> : !hub.found ? <p className="text-[13px] text-[#6E6E73]">This person is not in HubSpot.</p>
-              : <dl className="text-[13px] space-y-1">{([['Owner', hub.owner ?? 'No owner'], ['Stage', hub.stage ?? 'Not set'], ['Last contacted', fmtDay(hub.lastContacted)], ['Activities logged', String(hub.notes ?? 0)]] as const).map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-[#6E6E73]">{k}</dt><dd className="text-right text-[#1D1D1F]">{v}</dd></div>)}</dl>}
+              : <dl className="text-[13px] space-y-1">{([['Owner', hub.owner ?? 'No owner'], ['Stage', hub.stage ?? 'Not set'], ['Last contacted', fmtDay(hub.lastContacted)], ['Activities logged', String(hub.notes ?? 0)]] as const).map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-[#6E6E73]">{k}</dt><dd className="text-right text-[#1D1D1F]">{v}</dd></div>)}{hub.url && <div className="pt-1"><OutLink href={hub.url}>Open in HubSpot</OutLink></div>}</dl>}
           </Card>
           <Card title="History">
             {touches.length === 0 ? <p className="text-[13px] text-[#6E6E73]">Nothing recorded yet.</p> : <ol className="space-y-3">{touches.map(t => <li key={t.id} className="text-[13px] border-l-2 border-violet-200 pl-3"><span className="font-semibold text-[#1D1D1F]">{t.kind === 'note' ? t.title : labelOf(TOUCH_KINDS, t.kind)}</span><span className="block text-[12px] text-[#6E6E73]">{fmtDay(t.happened_on)}</span>{t.body && <p className="whitespace-pre-wrap break-words text-[#48484A] line-clamp-6">{t.body}</p>}<OutLink href={t.link}>Link</OutLink></li>)}</ol>}

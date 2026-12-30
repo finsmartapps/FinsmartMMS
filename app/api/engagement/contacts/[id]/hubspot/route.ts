@@ -22,7 +22,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       body: JSON.stringify({ filterGroups: [{ filters: [{ propertyName: 'email', operator: 'EQ', value: c.email }] }], properties: ['hubspot_owner_id', 'lifecyclestage', 'notes_last_contacted', 'num_notes'], limit: 1 }),
     })
     if (!res.ok) return NextResponse.json({ error: 'HubSpot could not be read right now.' }, { status: 502 })
-    const p = (await res.json()).results?.[0]?.properties
+    const hit = (await res.json()).results?.[0], p = hit?.properties
     if (!p) return NextResponse.json({ found: false })
     let owner: string | null = null
     if (p.hubspot_owner_id) {
@@ -30,7 +30,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       owner = o ? [o.firstName, o.lastName].filter(Boolean).join(' ') || o.email : 'Unknown owner'
     }
     const stage = p.lifecyclestage ? String(p.lifecyclestage).replace(/^\d+$/, 'Custom stage') : null
-    return NextResponse.json({ found: true, owner, stage, lastContacted: p.notes_last_contacted ?? null, notes: Number(p.num_notes ?? 0) })
+    return NextResponse.json({ found: true, owner, stage, lastContacted: p.notes_last_contacted ?? null, notes: Number(p.num_notes ?? 0), url: typeof hit.url === 'string' ? hit.url : null })
   } catch {
     return NextResponse.json({ error: 'HubSpot did not answer. Try again later.' }, { status: 504 })
   }

@@ -6,13 +6,17 @@ export type Connection = 'not_checked' | 'not_connected' | 'request_sent' | 'con
 export type ContactStatus = 'active' | 'in_conversation' | 'meeting_booked' | 'on_hold' | 'closed'
 
 export interface Firm {
-  id: string; name: string; website: string | null; linkedin_url: string | null; state: string | null; kind: 'cpa_firm' | 'pe_platform'
-  size: string | null; ownership: string | null; practices: string | null; offshore: 'yes' | 'no' | 'unknown'
+  id: string; name: string; website: string | null; linkedin_url: string | null; state: string | null; kind: 'cpa_firm' | 'pe_platform' | 'other'
+  size: string | null; ownership: string | null; practices: string | null; bottom_line: string | null; locations: string | null
+  vacancies: string | null; expansion: string | null; offshore_evidence: string | null; offshore_staff: number | null
+  outsourcing_status: string | null; hiring_status: string | null; tax_leaders: string | null; cas_leaders: string | null
+  unknowns: string | null; suggested_next_step: string | null
   website_done_at: string | null; capacity_done_at: string | null; people_done_at: string | null; notes: string | null
 }
 export interface Contact {
   id: string; firm_id: string; name: string; title: string | null; role_group: string; linkedin_url: string | null; email: string | null
   phone: string | null; location: string | null; source_list: string | null; batch: number | null; priority: 'high' | 'normal' | 'low'
+  purpose: string | null; purpose_note: string | null; flag: string | null
   met_in_person: boolean; met_where: string | null; status: ContactStatus; status_note: string | null
   relationship_history: string | null; intro_route: string | null; connection_status: Connection; request_sent_on: string | null
   relationship_done_at: string | null; activity_done_at: string | null
@@ -57,7 +61,19 @@ export const CONNECTIONS: Option[] = [
   { value: 'connected', label: 'Connected', cls: 'bg-emerald-50 text-emerald-700' },
   { value: 'declined', label: 'Declined', cls: 'bg-rose-50 text-rose-700' },
 ]
-export const PRIORITIES: Option[] = [{ value: 'high', label: 'High' }, { value: 'normal', label: 'Normal' }, { value: 'low', label: 'Low' }]
+export const FIRM_KINDS: Option[] = [{ value: 'cpa_firm', label: 'Accounting firm' }, { value: 'pe_platform', label: 'PE platform' }, { value: 'other', label: 'Vendor, consultant or other' }]
+export const OUTSOURCING: Option[] = [{ value: 'own_team', label: 'Has own offshore or global team' }, { value: 'signals', label: 'Signals of outsourcing' }, { value: 'in_house', label: 'No evidence, appears in-house' }]
+export const HIRING: Option[] = [{ value: 'active', label: 'Actively hiring' }, { value: 'light', label: 'Light hiring' }, { value: 'unclear', label: 'Unclear' }, { value: 'none', label: 'Not hiring' }]
+export const PURPOSES: Option[] = [
+  { value: 'sales_prospect', label: 'Sales prospect', cls: 'bg-blue-50 text-blue-700' },
+  { value: 'content_partner', label: 'Content partner', cls: 'bg-violet-50 text-violet-700' },
+  { value: 'both', label: 'Sales and content', cls: 'bg-emerald-50 text-emerald-700' },
+  { value: 'existing_client', label: 'Existing client', cls: 'bg-orange-50 text-orange-800' },
+  { value: 'needs_research', label: 'Needs research', cls: 'bg-amber-50 text-amber-800' },
+  { value: 'low_priority', label: 'Low priority', cls: 'bg-slate-100 text-slate-600' },
+  { value: 'do_not_contact', label: 'Do not contact', cls: 'bg-rose-50 text-rose-700' },
+]
+export const PRIORITIES: Option[] = [{ value: 'high', label: 'High' }, { value: 'normal', label: 'Medium' }, { value: 'low', label: 'Low' }]
 export const ROUTES: Option[] = [
   { value: 'introduction', label: 'Introduction' }, { value: 'follow_up', label: 'Personal follow-up' }, { value: 'comment', label: 'Thoughtful comment' },
   { value: 'resource_email', label: 'Resource email' }, { value: 'direct', label: 'Direct outreach' },

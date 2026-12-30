@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { labelOf, ROLE_GROUPS, STEPS, type Contact, type Finding, type Firm } from '@/lib/engagement/core'
-import { Card, ErrorNote, Field, inputCls, Loading, OutLink, Page, primary, secondary, Select, useCtx } from '@/components/engagement/ui'
+import { CONNECTIONS, FIRM_KINDS, HIRING, labelOf, OUTSOURCING, ROLE_GROUPS, STEPS, type Option, type Contact, type Finding, type Firm } from '@/lib/engagement/core'
+import { Card, ErrorNote, Field, inputCls, Loading, OutLink, Page, primary, secondary, Select, Tag, useCtx } from '@/components/engagement/ui'
 import { CustomerNotice } from '@/components/engagement/customer'
 import { Findings } from '@/components/engagement/findings'
 import { ContactForm } from '@/components/engagement/contact-form'
@@ -43,10 +43,10 @@ export default function FirmPage() {
         <Card title="Research steps" hint="Tick a step when it is finished. It counts for every contact at this firm.">
           <ul className="space-y-2.5">{CHECKS.map(([col, key]) => <li key={col}><label className="flex items-start gap-2.5 text-[13px] text-[#1D1D1F]"><input type="checkbox" className="h-4 w-4 mt-0.5 accent-violet-600" checked={!!firm[col]} onChange={e => void save({ [col]: e.target.checked ? new Date().toISOString() : null })} /><span><b>{STEPS.find(s => s.key === key)!.label}</b><span className="block text-[12.5px] text-[#6E6E73]">{HINTS[key]}</span></span></label></li>)}</ul>
         </Card>
-        <Details key={JSON.stringify([firm.name, firm.website, firm.linkedin_url, firm.size, firm.ownership, firm.practices, firm.offshore, firm.kind, firm.state, firm.notes])} firm={firm} save={save} />
-        <Card title="Findings" hint="Each finding needs a source link to count as confirmed."><Findings firmId={firm.id} rows={findings.filter(f => !f.contact_id)} topics={['news', 'vacancy', 'acquisition', 'expansion', 'offshore', 'portfolio', 'other']} ctx={ctx} onChanged={load} /></Card>
+        <Details key={JSON.stringify(KEYS.map(k => firm[k]))} firm={firm} save={save} />
+        <Card title="Sources" hint="Add the link and date behind what you wrote above. A finding needs a source link to count as confirmed."><Findings firmId={firm.id} rows={findings.filter(f => !f.contact_id)} topics={['news', 'vacancy', 'acquisition', 'expansion', 'offshore', 'portfolio', 'other']} ctx={ctx} onChanged={load} /></Card>
         <Card title="People at this firm" hint={missing.length ? `Not found yet: ${missing.join(', ')}.` : 'Tax leader, CAS leader and COO or Managing Partner are all here.'} right={<button className={secondary} onClick={() => setAdding(true)}>Add person</button>}>
-          <ul className="space-y-2 text-[13px]">{contacts.map(c => <li key={c.id}><Link href={`/engagement/contacts/${c.id}`} className="font-semibold hover:text-violet-700 hover:underline">{c.name}</Link><span className="text-[#6E6E73]">{c.title && `, ${c.title}`} ({labelOf(ROLE_GROUPS, c.role_group)})</span></li>)}</ul>
+          <ul className="space-y-2 text-[13px]">{contacts.map(c => <li key={c.id}><Link href={`/engagement/contacts/${c.id}`} className="font-semibold hover:text-violet-700 hover:underline">{c.name}</Link><span className="text-[#6E6E73]">{c.title && `, ${c.title}`} ({labelOf(ROLE_GROUPS, c.role_group)})</span> <Tag list={CONNECTIONS} value={c.connection_status} />{c.met_in_person && <span className="ml-1.5 text-[11px] font-semibold text-violet-700 bg-violet-50 px-1.5 py-0.5 rounded-full">Met Maanoj</span>}</li>)}</ul>
         </Card>
       </div>
       {adding && <ContactForm firmName={firm.name} firms={[firm.name]} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); void load() }} />}
@@ -54,21 +54,44 @@ export default function FirmPage() {
   )
 }
 
+type Key = 'name' | 'website' | 'linkedin_url' | 'state' | 'kind' | 'bottom_line' | 'size' | 'practices' | 'locations' | 'ownership' | 'vacancies' | 'hiring_status' | 'expansion' | 'offshore_evidence' | 'outsourcing_status' | 'offshore_staff' | 'tax_leaders' | 'cas_leaders' | 'unknowns' | 'suggested_next_step' | 'notes'
+const KEYS: Key[] = ['name', 'website', 'linkedin_url', 'state', 'kind', 'bottom_line', 'size', 'practices', 'locations', 'ownership', 'vacancies', 'hiring_status', 'expansion', 'offshore_evidence', 'outsourcing_status', 'offshore_staff', 'tax_leaders', 'cas_leaders', 'unknowns', 'suggested_next_step', 'notes']
+
 function Details({ firm, save }: { firm: Firm; save: (f: Partial<Firm>) => Promise<void> }) {
-  const start = { name: firm.name, kind: firm.kind, website: firm.website ?? '', linkedin_url: firm.linkedin_url ?? '', size: firm.size ?? '', ownership: firm.ownership ?? '', state: firm.state ?? '', offshore: firm.offshore, practices: firm.practices ?? '', notes: firm.notes ?? '' }
+  const start = Object.fromEntries(KEYS.map(k => [k, String(firm[k] ?? '')])) as Record<Key, string>
   const [f, setF] = useState(start)
-  const text = (k: 'name' | 'website' | 'linkedin_url' | 'size' | 'ownership' | 'state', label: string) => <Field label={label}><input className={inputCls} value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} /></Field>
-  const dirty = JSON.stringify(f) !== JSON.stringify(start)
+  const [error, setError] = useState('')
+  const set = (k: Key) => (v: string) => setF(p => ({ ...p, [k]: v }))
+  const line = (k: Key, label: string, hint?: string) => <Field label={label} hint={hint}><input className={inputCls} value={f[k]} onChange={e => set(k)(e.target.value)} /></Field>
+  const area = (k: Key, label: string, placeholder?: string) => <Field label={label}><textarea rows={2} className={inputCls} placeholder={placeholder} value={f[k]} onChange={e => set(k)(e.target.value)} /></Field>
+  const pick = (k: Key, label: string, list: Option[], blank?: string) => <Field label={label}><Select list={list} blank={blank} value={f[k]} onChange={set(k)} /></Field>
+  const head = (t: string) => <h3 className="sm:col-span-2 pt-2 text-[13px] font-bold text-violet-800 border-t border-[#F2F2F7]">{t}</h3>
+  const dirty = KEYS.some(k => f[k] !== start[k])
+  function submit() {
+    if (!f.name.trim()) { setError('The firm needs a name.'); return }
+    if (f.offshore_staff.trim() && !/^\d{1,6}$/.test(f.offshore_staff.trim())) { setError('India and Philippines staff must be a whole number.'); return }
+    setError('')
+    void save(Object.fromEntries(KEYS.map(k => [k, k === 'offshore_staff' ? (f[k].trim() ? Number(f[k]) : null) : f[k].trim() || null])) as Partial<Firm>)
+  }
   return (
-    <Card title="Firm details">
+    <Card title="Firm research" hint="If you looked and found nothing, write “Not found”, so others know it was checked.">
+      <ErrorNote>{error}</ErrorNote>
       <div className="grid sm:grid-cols-2 gap-3">
-        {text('name', 'Name')}<Field label="Type"><Select list={[{ value: 'cpa_firm', label: 'CPA firm' }, { value: 'pe_platform', label: 'PE platform' }]} value={f.kind} onChange={v => setF({ ...f, kind: v as Firm['kind'] })} /></Field>
-        {text('website', 'Website')}{text('linkedin_url', 'LinkedIn page')}{text('size', 'Size')}{text('ownership', 'Ownership')}{text('state', 'State')}
-        <Field label="Offshore team"><Select list={[{ value: 'unknown', label: 'Unknown' }, { value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]} value={f.offshore} onChange={v => setF({ ...f, offshore: v as Firm['offshore'] })} /></Field>
-        <div className="sm:col-span-2"><Field label="Relevant practices"><textarea rows={2} className={inputCls} value={f.practices} onChange={e => setF({ ...f, practices: e.target.value })} /></Field></div>
-        <div className="sm:col-span-2"><Field label="Notes"><textarea rows={2} className={inputCls} value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} /></Field></div>
+        <div className="sm:col-span-2">{area('bottom_line', 'Bottom line', 'One line: is this firm worth pursuing, and why?')}</div>
+        {head('About the firm')}
+        {line('name', 'Firm')}{pick('kind', 'Type', FIRM_KINDS)}{line('website', 'Website')}{line('linkedin_url', 'LinkedIn page')}
+        {area('size', 'Size', 'Staff, revenue, ranking')}{area('practices', 'Key services')}{area('locations', 'Locations')}{area('ownership', 'Ownership')}{line('state', 'State')}
+        {head('Capacity signals')}
+        {area('vacancies', 'Vacancies')}{pick('hiring_status', 'Hiring status', HIRING, 'Not checked')}
+        {area('expansion', 'Acquisitions and expansion')}{pick('outsourcing_status', 'Outsourcing status', OUTSOURCING, 'Not checked')}
+        {area('offshore_evidence', 'Offshore evidence')}{line('offshore_staff', 'India and Philippines staff on LinkedIn', 'Number only')}
+        {head('Key people')}
+        {area('tax_leaders', 'Tax leaders', 'Name and title')}{area('cas_leaders', 'CAS leaders', 'Name and title')}
+        {head('What next')}
+        {area('unknowns', 'Unknowns', 'What we still need to find out')}{area('suggested_next_step', 'Suggested next step')}
+        <div className="sm:col-span-2">{area('notes', 'Notes')}</div>
       </div>
-      {dirty && <div className="mt-3 flex items-center gap-3"><button className={primary} disabled={!f.name.trim()} onClick={() => void save(Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() || null])) as Partial<Firm>)}>Save</button><span className="text-[12.5px] text-amber-800">Not saved yet</span></div>}
+      {dirty && <div className="sticky bottom-3 mt-4 flex items-center gap-3 rounded-xl border border-[#E5E5EA] bg-white p-3 shadow-lg"><button className={primary} onClick={submit}>Save</button><span className="text-[12.5px] text-amber-800">Not saved yet</span></div>}
     </Card>
   )
 }
