@@ -11,6 +11,7 @@ export interface Classified {
   class: ReplyClass
   summary: string
   by: 'rule' | 'ai'
+  gone?: boolean                   // the auto-reply says this person left, retired or no longer reads the mailbox
 }
 
 export interface RawReply {
@@ -22,6 +23,10 @@ export interface RawReply {
 }
 
 const AUTO_SUBJECT = /^\s*(automatic reply|auto[- ]?reply|autoreply|out of office|out-of-office|ooo\b|i am (currently )?(out|away)|vacation reply)/i
+// Auto-replies that mean "never write here again", not "back on Monday".
+const GONE = /\bno longer (with|at|employed|works?|working|part of|an? employee)\b|\bno longer (being )?(actively |regularly )?(monitored|checked|in use|active)\b|\b(have|has|am|is|'ve|'s) (now |recently |officially )?retired\b|\bretired (effective|from|as of|on)\b|\b(has|have) left (the |our )?(firm|company|organi[sz]ation|practice)\b/i
+export const saysGone = (text: string): boolean => GONE.test(text.replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').slice(0, 1200))
+
 const UNSUB = /\b(unsubscribe|remove me|take me off|stop (emailing|contacting|sending)|do not (email|contact)|don'?t (email|contact) me|opt[- ]?out)\b/i
 
 export function classifyByRules(r: RawReply): Classified | null {
@@ -31,6 +36,7 @@ export function classifyByRules(r: RawReply): Classified | null {
   const auto = String(r.headers.get('auto-submitted') ?? '').toLowerCase()
   const precedence = String(r.headers.get('precedence') ?? '').toLowerCase()
   if ((auto && auto !== 'no') || r.headers.has('x-autoreply') || r.headers.has('x-autorespond') || /auto_reply|auto-reply/.test(precedence) || AUTO_SUBJECT.test(r.subject)) {
+    if (saysGone(r.text)) return { class: 'out_of_office', summary: 'Automatic reply: this person has left, retired or no longer reads this mailbox.', by: 'rule', gone: true }
     return { class: 'out_of_office', summary: 'Automatic reply (out of office).', by: 'rule' }
   }
   if (UNSUB.test(r.text.slice(0, 400))) {

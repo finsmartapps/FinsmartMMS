@@ -58,7 +58,7 @@ export default function ApprovalsPage() {
 
   const pending = rows.filter(r => r.status === 'pending_approval')
   const [bulkBusy, setBulkBusy] = useState(false)
-  const bulkEligible = pending.filter(r => (r.qa_score ?? 0) >= 80 && r.contact?.email)
+  const bulkEligible = pending.filter(r => (r.qa_score ?? 0) >= 80 && !r.qa_notes?.issues?.length && r.contact?.email)
 
   async function approveAllGood() {
     if (!bulkEligible.length) return

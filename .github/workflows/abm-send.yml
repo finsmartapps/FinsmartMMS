@@ -43,8 +43,9 @@ jobs:
             case "$out" in *'"note":"ok"'*) sleep 2 ;; *) break ;; esac
           done
           # 2. then queue follow-up drafts (touch 2 / 3) for people who have not replied; they wait for your approval.
-          #    Each call writes 1 draft (an AI call takes ~30s), so call it a few times. A timeout here is not an error for the run.
-          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
-            curl -sS -m 70 -H "Authorization: Bearer $SECRET" "$BASE/api/account-pursuit/cron/followups" || echo "follow-up writer call $i did not finish, will retry next run"
-            echo
+          #    Each call either researches 1 firm or writes 1 draft (an AI call takes ~30s), so call it many times. A timeout here is not an error for the run.
+          for i in $(seq 1 24); do
+            out=$(curl -sS -m 70 -H "Authorization: Bearer $SECRET" "$BASE/api/account-pursuit/cron/followups") || out="follow-up writer call $i did not finish, will retry next run"
+            echo "$out" | cut -c1-300
+            case "$out" in *"no follow-ups due"*) break ;; esac
           done

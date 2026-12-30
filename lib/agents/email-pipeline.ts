@@ -1,7 +1,7 @@
 // Orchestrates Strategist → Copywriter → Critic, retrying with the critic's notes.
 
-import { plan, type Brief, type Variant } from './strategist'
-import { writeEmail, assemble } from './copywriter'
+import { plan, isWeakFact, verticalOf, type Brief, type Variant } from './strategist'
+import { writeEmail, assemble, stripLeadingName } from './copywriter'
 import { critique, stripFrame, type QaResult } from './critic'
 import type { AbmAccount, AbmContact, AbmAgentSettings, ResearchFact } from '@/lib/account-pursuit/types'
 
@@ -45,7 +45,7 @@ function allowedFacts(inp: PipelineInput, brief: Brief): string {
   const a = inp.account, c = inp.contact
   const state = a.state ? `${a.state} ${STATES[a.state.trim().toUpperCase()] ?? ''}` : ''
   return [
-    a.name, a.industry, a.targeted_industry, state, a.country, a.employee_size ? `${a.employee_size} people employees` : '',
+    a.name, a.industry, verticalOf(a)?.text, state, a.country, a.employee_size ? `${a.employee_size} people employees` : '',
     a.revenue_text, a.associations, a.software_partnerships, a.offshore_presence, a.compelling_event, a.pain_hypothesis,
     c.first_name, c.last_name, c.job_title,
     brief.fact?.text, brief.fact?.evidence,
@@ -85,13 +85,13 @@ export async function generateEmailDraft(inp: PipelineInput): Promise<PipelineRe
     })
 
     const qa = critique({
-      subject: w.subject, body: w.body, step: inp.step, accountName: inp.account.name,
-      factText: brief.fact?.text ?? null, corpus, senderName: inp.settings.sender_name, allowedText, numbersText,
+      subject: w.subject, body: stripLeadingName(w.body, inp.contact.first_name, inp.contact.last_name), step: inp.step, accountName: inp.account.name,
+      factText: brief.fact?.text ?? null, weakFact: !!brief.fact && isWeakFact(brief.fact.key), corpus, senderName: inp.settings.sender_name, allowedText, numbersText,
     })
 
     const result: PipelineResult = {
       subject: w.subject,
-      body: assemble(w.body, inp.contact.first_name, brief, inp.settings, w.cta),
+      body: assemble(w.body, inp.contact.first_name, brief, inp.settings, w.cta, inp.contact.last_name),
       qa, brief, provider: w.provider, model: w.model, attempts: attempt,
     }
     if (!best || qa.score > best.qa.score) best = result

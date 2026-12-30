@@ -29,11 +29,12 @@ HOW YOU WRITE
 - Never use: "hope this finds you", "touch base", "circle back", "synergy", "leverage", "unlock", "streamline", "seamless", "robust", "tailored", "cutting-edge", "game-changer", "love to", "quick call", "15 minutes", "free", "opportunity", "partnership".
 - Describe deals, mergers, hires and expansions neutrally and exactly as the evidence states them. If the source is a third party (a law firm, news site or directory), do not call it "your acquisition" or "your merger": say "the MUN deal" or "joining with MUN", since the firm itself may word it differently. Never add commentary about its significance ("another key step", "a big move", "exciting growth"). State what happened, then ask the question.
 - Never invent facts. You may only use the FACT given below about their firm. That also means: never claim what other firms do, what other people "tell you", what you have "seen", or any past client results, and never imply you hold an example, case study or report. Do not claim you have seen their website, a post, or a press release unless the FACT says so.
-- On touch 1, say in ONE plain sentence, in your own words, who you are and what Finsmart does. No buzzwords, no feature list, no results or client claims. Never ask for a call, meeting or time.
+- In EVERY email, say in ONE plain sentence, in your own words, what Finsmart Accounting does, naming Finsmart. If the reader is not at a CPA or accounting firm, say it helps company accounting teams instead of CPA firms. In a follow-up, word it differently from the earlier emails. No buzzwords, no feature list, no results or client claims. Never ask for a call, meeting or time.
 - SPAM FILTERS: on EVERY email (they have not replied yet) NEVER use the words offshore, outsource, outsourcing, staffing, talent, overhead, hiring cost, cost savings, low cost, headcount, or "dedicated team". Gmail has learned those from thousands of mass emails. Describe it plainly as helping CPA firms add accounting capacity when their team is stretched, for example: "At Finsmart Accounting we help CPA firms add experienced accounting capacity when the team is stretched." Those words are only fine after the person has replied to us.
 - Do not end with Regards, Best, Thanks, Sincerely or any sign-off. The last thing you write is the question.
 - Do not write your own name in the body (the signature already carries it). Say "I'm with Finsmart Accounting" or "At Finsmart Accounting we...".
 - End with ONE specific question the reader can answer in a single line. Vague asks such as "open to a thought?" are not allowed.
+- Never claim what "many leaders", "most firms" or other members of an association do or find.
 - Write numbers as digits (140, not one hundred forty). Use the firm's real name when it is a real name.
 - Never start the body with the reader's name: the greeting above it already has it.
 - Do NOT write a greeting line (like "Hi Sam,") and do NOT write a sign-off or signature. Those are added separately.
@@ -77,7 +78,7 @@ SHAPE OF THIS EMAIL (follow all of these exactly so it is different from every o
 - subject: ${brief.variant.subjectStyle}, 8 words maximum, sentence case or lowercase (never Title Case)
 - the BODY must use completely normal capitalisation and punctuation: capital letter at the start of every sentence and for names. Only the subject may be lowercase.
 
-WHAT WE DO (${brief.step <= 1 ? 'state it once, plainly, in your own words' : 'background only: they already read it in the first email, do NOT restate it'}; never use the words offshore, outsourcing, staffing, talent, overhead or hiring cost)
+WHAT WE DO (${brief.step <= 1 ? 'state it once, plainly, in your own words' : 'state it once in one short sentence, worded differently from the earlier emails'}; never use the words offshore, outsourcing, staffing, talent, overhead or hiring cost)
 ${inp.offer?.value_prop ?? 'Finsmart Accounting helps US CPA and accounting firms add accounting capacity.'}
 Tone: ${inp.offer?.tone ?? 'warm, concise, peer-to-peer'}
 
@@ -113,8 +114,10 @@ export function stripSignoff(core: string, senderName: string): string {
 }
 
 // The greeting is added in code, but models often open the body with the name again ("Salim, I know...").
-export function stripLeadingName(core: string, firstName: string): string {
-  const name = firstName.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+export function stripLeadingName(core: string, firstName: string, lastName?: string | null): string {
+  const esc = (s: string) => s.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const last = esc(lastName ?? '')
+  const name = esc(firstName) && esc(firstName) + (last ? `(?:\\s+${last})?` : '')
   if (!name) return core.trim()
   const rest = core.trim().replace(new RegExp(`^(?:(?:hi|hello|hey|dear)\\s+)?${name}\\s*,\\s*`, 'i'), '')
   return rest.charAt(0).toUpperCase() + rest.slice(1)
@@ -127,11 +130,11 @@ const FALLBACK_CTA = [
 ]
 const LINK_LEAD = ['Here is my calendar link:', 'You can choose a time here:', 'My calendar link, if that helps:']
 
-export function assemble(core: string, firstName: string, brief: Brief, s: AbmAgentSettings, cta?: string): string {
+export function assemble(core: string, firstName: string, brief: Brief, s: AbmAgentSettings, cta?: string, lastName?: string | null): string {
   const greeting = brief.variant.greeting.replace('{first}', firstName)
   const signature = [s.sender_name, s.sender_title, s.sender_company].join('\n')
   // The writer supplies a relevant lead-in sentence; the link itself is always added in code. Bad or missing lead-in -> safe fallback.
   const lead = cta && ctaOk(cta) ? cta.replace(/[\s:,;]+$/, '').replace(/([^.?])$/, '$1.') : FALLBACK_CTA[(firstName.length + brief.step) % FALLBACK_CTA.length]
   const link = process.env.ABM_MEETING_LINK || 'https://finsmartaccounting.com/schedule-a-call/'
-  return `${greeting}\n\n${stripLeadingName(stripSignoff(core, s.sender_name), firstName)}\n\n${lead}\n${LINK_LEAD[(firstName.length + brief.step) % LINK_LEAD.length]} ${link}\n\nRegards,\n${signature}`
+  return `${greeting}\n\n${stripLeadingName(stripSignoff(core, s.sender_name), firstName, lastName)}\n\n${lead}\n${LINK_LEAD[(firstName.length + brief.step) % LINK_LEAD.length]} ${link}\n\nRegards,\n${signature}`
 }

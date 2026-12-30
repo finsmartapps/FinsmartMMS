@@ -3,6 +3,7 @@
 // One call only has ~60 seconds on Vercel, so it writes a couple of drafts per call and the workflow calls it repeatedly.
 
 import { createEmailDraft } from './draft-service'
+import { ensureResearch } from './research-service'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Db = any
@@ -36,10 +37,10 @@ export async function topUpQueue(db: Db, opts: { maxNew?: number; budgetMs?: num
   const doneContacts = new Set((existing ?? []).map((d: any) => d.contact_id))
   const doneAccounts = new Set((existing ?? []).map((d: any) => d.account_id))
 
-  const { data: accounts } = await db.from('abm_accounts').select('id,name,tier,fit_score,status').in('status', ['target', 'engaged'])
+  const { data: accounts } = await db.from('abm_accounts').select('*').in('status', ['target', 'engaged'])
   const acc = new Map<string, any>((accounts ?? []).map((a: any) => [a.id, a]))
   const { data: contacts } = await db.from('abm_contacts')
-    .select('id,account_id,first_name,last_name,job_title,email,email_status,do_not_contact').not('email', 'is', null).limit(5000)
+    .select('id,account_id,first_name,last_name,job_title,email,email_status,do_not_contact,owner_id').not('email', 'is', null).limit(5000)
 
   const byAcc = new Map<string, any[]>()
   for (const c of contacts ?? []) {
@@ -57,6 +58,7 @@ export async function topUpQueue(db: Db, opts: { maxNew?: number; budgetMs?: num
     if (created.length >= maxNew || stock + created.length >= TOPUP_TARGET) break
     if (Date.now() - started > budgetMs) break
     try {
+      if (await ensureResearch(db, p.a, p.c) === 'researched') break   // uses most of a call; the email is written on the next one
       const { draft } = await createEmailDraft(db, p.c.id, { step: 1 })
       created.push({ firm: p.a.name, contact: `${p.c.first_name} ${p.c.last_name ?? ''}`.trim(), qa: draft.qa_score ?? null })
     } catch (e) {
@@ -84,10 +86,10 @@ export async function draftEveryone(db: Db, opts: { maxNew?: number; budgetMs?: 
   const { data: existing } = await db.from('abm_drafts').select('contact_id').eq('channel', 'email').eq('sequence_step', 1)
   const hasFirst = new Set((existing ?? []).map((d: any) => d.contact_id))
 
-  const { data: accounts } = await db.from('abm_accounts').select('id,name,tier,fit_score,status').in('status', ['target', 'engaged'])
+  const { data: accounts } = await db.from('abm_accounts').select('*').in('status', ['target', 'engaged'])
   const acc = new Map<string, any>((accounts ?? []).map((a: any) => [a.id, a]))
   const { data: contacts } = await db.from('abm_contacts')
-    .select('id,account_id,first_name,last_name,job_title,email,email_status,do_not_contact,conversation_stage').not('email', 'is', null).limit(5000)
+    .select('id,account_id,first_name,last_name,job_title,email,email_status,do_not_contact,conversation_stage,owner_id').not('email', 'is', null).limit(5000)
 
   const todo = (contacts ?? [])
     .filter((c: any) => !c.do_not_contact && c.email_status !== 'bounced' && !hasFirst.has(c.id) && acc.has(c.account_id) && !['replied', 'in_conversation', 'meeting_booked'].includes(c.conversation_stage))
@@ -99,6 +101,7 @@ export async function draftEveryone(db: Db, opts: { maxNew?: number; budgetMs?: 
   for (const p of todo) {
     if (created.length >= maxNew || Date.now() - started > budgetMs) break
     try {
+      if (await ensureResearch(db, p.a, p.c) === 'researched') break   // uses most of a call; the email is written on the next one
       const { draft } = await createEmailDraft(db, p.c.id, { step: 1 })
       created.push({ firm: p.a.name, contact: `${p.c.first_name} ${p.c.last_name ?? ''}`.trim(), qa: draft.qa_score ?? null })
     } catch (e) {

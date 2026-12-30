@@ -34,6 +34,19 @@ export interface Brief {
 
 const clean = (s?: string | null) => (s ?? '').replace(/\s+/g, ' ').trim()
 
+// "Mix" in the imported list means "serves several industries". It is our own label, never a topic to write about.
+export function verticalOf(a: AbmAccount): { label: string; text: string } | null {
+  const v = clean(a.targeted_industry)
+  if (v && !/^mix(ed)?$/i.test(v)) return { label: 'a vertical they focus on', text: v }
+  const other = clean(a.other_industries)
+  if (!other || /^(n\/?a|none|unknown|mix(ed)?|-+)$/i.test(other)) return null
+  return { label: 'industries they serve (a list from our records: mention one or two at most, never the whole list)', text: other }
+}
+
+// Facts too generic to carry an email. Used only when nothing better is known.
+const WEAK_FACTS = new Set(['size', 'location'])
+export const isWeakFact = (key: string | null | undefined) => !key || WEAK_FACTS.has(key)
+
 export function collectFacts(a: AbmAccount): Fact[] {
   const out: Fact[] = []
   const add = (key: string, label: string, raw: string | null | undefined, max = 280) => {
@@ -46,7 +59,8 @@ export function collectFacts(a: AbmAccount): Fact[] {
   add('associations', 'professional associations they belong to', a.associations)
   add('software', 'software / tech partners they work with', a.software_partnerships)
   add('offshore', 'their current offshore or outsourcing setup', a.offshore_presence)
-  add('vertical', 'a vertical they focus on', a.targeted_industry)
+  const vertical = verticalOf(a)
+  if (vertical) add('vertical', vertical.label, vertical.text)
   if (a.employee_size) add('size', 'rough firm size', `about ${a.employee_size} people`)
   if (a.state) add('location', 'where the firm is based', [a.state, a.country].filter(Boolean).join(', '))
   return out
@@ -98,9 +112,9 @@ export function roleContext(title: string | null | undefined): string {
 }
 
 export function stepGoal(step: number): string {
-  if (step <= 1) return 'TOUCH 1 — a clear, specific cold email with exactly three parts: (1) one sentence tying to the FACT or their role, (2) one plain sentence saying who you are and what Finsmart does (touch 1 only), (3) ONE specific question they can answer in a single line. The body itself does not ask for a call or time; a separate calendar line is added after it.'
-  if (step === 2) return 'TOUCH 2 — they did not reply to the first email. Add one genuinely useful observation relevant to them, using a DIFFERENT angle from the first email. Do NOT repeat the sentence about what Finsmart does (they already read it) and do not say "following up" or "checking in". Keep it shorter than the first email. End with one easy question. No pitch, no meeting grab.'
-  return 'TOUCH 3 — a short, low-pressure close-the-loop note. Acknowledge they are busy, leave the door open, make it easy to ignore. No pressure.'
+  if (step <= 1) return 'TOUCH 1 — a clear, specific cold email with exactly three parts: (1) one sentence tying to the FACT or their role, (2) one plain sentence saying who you are and what Finsmart does , (3) ONE specific question they can answer in a single line. The body itself does not ask for a call or time; a separate calendar line is added after it.'
+  if (step === 2) return 'TOUCH 2 — they did not reply to the first email. Add one genuinely useful observation relevant to them, using a DIFFERENT angle from the first email. Say in one short plain sentence what Finsmart does, worded differently from the earlier email. Do not say "following up" or "checking in". Keep it shorter than the first email. End with one easy question. No meeting grab.'
+  return 'TOUCH 3 — a short, low-pressure close-the-loop note. Say in one short plain sentence what Finsmart does, worded differently from the earlier emails, so the reader knows what the door is open to. Leave the door open, make it easy to ignore. No pressure.'
 }
 
 const RESEARCH_PRIORITY: Record<string, number> = { trigger: 0, people: 1, hiring: 2, growth: 3, award: 4, service: 5, tech: 6, other: 7 }
@@ -130,10 +144,11 @@ export function plan(input: {
   research?: ResearchFact[]
 }): Brief {
   const facts = [...researchToFacts(input.research ?? []), ...collectFacts(input.account)]
-  const top = facts.slice(0, 5)
-  const fact = top.length
-    ? (top.find(f => !input.usedFactKeys.includes(f.key)) ?? top[0])
-    : null
+  const strong = facts.filter(f => !isWeakFact(f.key))
+  const top = (strong.length ? strong : facts).slice(0, 5)
+  // an unused fact first; when all were used, the one used longest ago (usedFactKeys is newest first)
+  const age = (f: Fact) => { const i = input.usedFactKeys.indexOf(f.key); return i < 0 ? Infinity : i }
+  const fact = top.length ? top.reduce((best, f) => (age(f) > age(best) ? f : best)) : null
 
   const rv = input.recentVariants
   const variant: Variant = {

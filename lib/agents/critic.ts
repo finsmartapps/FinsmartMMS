@@ -13,7 +13,7 @@ export const BANNED: { re: RegExp; why: string }[] = [
   { re: /\bi hope this (email|message|note) finds you\b/i, why: 'generic opener "hope this finds you"' },
   { re: /\bi (came|stumbled) across\b/i, why: '"I came across" is a mass-outreach tell' },
   { re: /\b(i wanted to|i am|i\'m) (reach|reaching) out\b|\breaching out\b/i, why: '"reaching out" is a mass-outreach tell' },
-  { re: /\btouch(ing)? base\b|\bcircle back\b|\bjust checking in\b|\bfollowing up on my (last|previous)\b/i, why: 'stock follow-up phrasing' },
+  { re: /\btouch(ing)? base\b|\bcircle back\b|\bchecking in\b|\bfollowing up on my (last|previous)\b/i, why: 'stock follow-up phrasing' },
   { re: /\b(synerg|leverag|game[- ]chang|cutting[- ]edge|state[- ]of[- ]the[- ]art|world[- ]class|best[- ]in[- ]class|turnkey|end[- ]to[- ]end)\w*/i, why: 'buzzword' },
   { re: /\b(unlock|streamline|revolutioni[sz]e|elevate|empower|seamless(ly)?|robust|holistic|tailored solutions?|innovative)\b/i, why: 'AI-flavoured buzzword' },
   { re: /\bdelve\b|\btapestry\b|\blandscape\b|\bin today'?s (fast[- ]paced|ever[- ]evolving|digital)\b|\bever[- ]evolving\b/i, why: 'classic LLM phrasing' },
@@ -25,7 +25,7 @@ export const BANNED: { re: RegExp; why: string }[] = [
 
 // Claims about experience / other firms that the data can't back up. The writer is only
 // allowed to use the one account fact it was given, so these are invented.
-export const UNVERIFIABLE = /\b(tell|told) me\b|\bi('ve| have) (seen|worked with|helped|talked to|spoken|heard|spent|been (doing|working))\b|\bdecades\b|\b\d+\+? years\b|\byears of experience\b|\bin my experience\b|\bwe('ve| have) (helped|worked|seen)\b|\b(our|my) (clients?|customers?)\b|\bother (\w+ ){0,2}(firms|practices|partners|cpas)\b|\bmost (\w+ ){0,3}(firms|partners|owners|directors|leaders)\b|\bfirms (like yours|i work with)\b/i
+export const UNVERIFIABLE = /\b(tell|told) me\b|\bi('ve| have) (seen|worked with|helped|talked to|spoken|heard|spent|been (doing|working))\b|\bdecades\b|\b\d+\+? years\b|\byears of experience\b|\bin my experience\b|\bwe('ve| have) (helped|worked|seen)\b|\b(our|my) (clients?|customers?)\b|\bother (\w+ ){0,2}(firms|practices|partners|cpas)\b|\bmost (\w+ ){0,3}(firms|partners|owners|directors|leaders)\b|\bmany (\w+ ){0,3}(firms|partners|owners|directors|leaders)\b|\bfirms (like yours|i work with)\b/i
 
 const SUBJECT_BAD = /\b(free|quick|opportunity|partnership|proposal|offer|exclusive|urgent|invitation|re:|fwd:)\b/i
 
@@ -89,6 +89,7 @@ export interface CriticInput {
   corpus: string[]             // earlier drafts/messages (core text) for duplicate detection
   senderName?: string          // the body should not repeat it (the signature has it)
   allowedText?: string         // every fact the writer may use; names outside it are unsupported
+  weakFact?: boolean           // only a generic fact (size / location) was available
   numbersText?: string         // numbers may ONLY come from here (the chosen fact + the account's size/revenue)
 }
 
@@ -146,10 +147,12 @@ export function critique(inp: CriticInput): QaResult {
     if (sd < 3) soft('sentence lengths too uniform (reads machine-written)')
   }
 
-  // ── pitch discipline on the first touch ──
-  if (inp.step === 1 && !/\bfinsmart\b/i.test(body)) {
-    soft('never says who you are (Finsmart Accounting), so the reader will not know why you wrote', 10)
-  }
+  // ── say what we do, and never leak our own labels ──
+  // Every email must say what Finsmart does: a reader who missed the first one has no other reason to answer.
+  const saysOffer = sentences(body).some(s => /\bfinsmart\b/i.test(s) && /\b(help\w*|support\w*|add\w*|provid\w*|giv\w*|work\w*|bring\w*|tak\w*|handl\w*|cover\w*)\b/i.test(s))
+  if (!saysOffer) hard('does not say in one plain sentence what Finsmart Accounting does', 25)
+  // "Mix" is a label from our own import list. "a mix of" is normal English.
+  if (/\bmix\b/i.test(subject) || /\bmix\b(?! of\b)/i.test(body)) hard('uses "mix" as if it were a topic, it is only our internal label', 25)
   // Words that Gmail has learned from mass offshore-accounting outreach. Fine after they reply, fatal on touch 1.
   {
     const trig = body.match(/\b(off-?shore|outsourc\w*|staffing|talent|overhead|hiring costs?|cost sav\w*|low[- ]cost|cheaper|headcount|virtual (assistants?|teams?)|dedicated (teams?|accountants?))\b/i)
@@ -175,6 +178,7 @@ export function critique(inp: CriticInput): QaResult {
     const keys = inp.factText.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(t => t.length > 4)
     const hits = keys.filter(k => lowerBody.includes(k)).length
     if (keys.length > 0 && hits === 0) hard('does not actually use the account-specific fact it was given', 20)
+    if (inp.weakFact) soft('built only on firm size or location, research the firm for a sharper email', 12)
   } else {
     soft('no account-specific fact available — add a compelling event / pain to the account for a sharper email', 10)
   }
@@ -220,5 +224,5 @@ export function critique(inp: CriticInput): QaResult {
   if (sameOpening) hard('starts the same way as an earlier email', 15)
 
   score = Math.max(0, Math.min(100, score))
-  return { score, passed: issues.length === 0 && score >= 75, issues, warnings }
+  return { score, passed: issues.length === 0 && score >= 80, issues, warnings }
 }

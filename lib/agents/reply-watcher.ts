@@ -81,7 +81,7 @@ async function findContactForMessage(db: Db, p: ParsedMail, isDsn: boolean, from
   return null
 }
 
-async function applyReply(db: Db, contact: any, account: any, cls: ReplyClass, text: string, subject: string, summary: string, messageId: string, when: Date): Promise<void> {
+async function applyReply(db: Db, contact: any, account: any, cls: ReplyClass, text: string, subject: string, summary: string, messageId: string, when: Date, gone = false): Promise<void> {
   const now = new Date().toISOString()
   await db.from('abm_messages').insert({
     contact_id: contact.id, account_id: contact.account_id, direction: 'received', channel: 'email',
@@ -95,6 +95,11 @@ async function applyReply(db: Db, contact: any, account: any, cls: ReplyClass, t
     case 'bounce':
       patch.email_status = 'bounced'; patch.next_action = 'Email bounced, find a new address'; patch.next_action_date = today(); break
     case 'out_of_office':
+      if (gone) {
+        patch.do_not_contact = true; patch.next_action = null; patch.next_action_date = null
+        patch.notes = [contact.notes, `Do not contact: their auto-reply says they left, retired or no longer read this mailbox (${when.toISOString().slice(0, 10)}).`].filter(Boolean).join('\n')
+        break
+      }
       patch.next_action = 'Follow up after their out-of-office'; patch.next_action_date = addBusinessDays(5); break
     case 'unsubscribe':
     case 'not_interested':
@@ -114,8 +119,8 @@ async function applyReply(db: Db, contact: any, account: any, cls: ReplyClass, t
   await db.from('abm_contacts').update(patch).eq('id', contact.id)
 
   // nothing automated may go out to someone who replied, declined, or bounced
-  if (cls !== 'out_of_office') {
-    await db.from('abm_drafts').update({ status: 'rejected', send_error: `cancelled: ${cls.replace('_', ' ')} received` })
+  if (cls !== 'out_of_office' || gone) {
+    await db.from('abm_drafts').update({ status: 'rejected', send_error: `cancelled: ${gone ? 'person left or mailbox closed' : `${cls.replace('_', ' ')} received`}` })
       .eq('contact_id', contact.id).in('status', ['pending_approval', 'approved'])
   }
 
@@ -231,7 +236,7 @@ export async function checkReplies(db: Db, opts: { max?: number; budgetMs?: numb
         const raw: RawReply = { from: fromAddr, subject, text: cleaned, headers: p.headers as unknown as Map<string, unknown>, isDsn }
         const result = await classifyReply(raw, ourEmail)
 
-        await applyReply(db, contact, account, result.class, cleaned, subject, result.summary, messageId, p.date ?? new Date())
+        await applyReply(db, contact, account, result.class, cleaned, subject, result.summary, messageId, p.date ?? new Date(), result.gone)
         if (['interested', 'question', 'referral', 'other'].includes(result.class)) {
           await alertOwner(db, contact, account?.name ?? '', result.class, result.summary, subject)
           if (['interested', 'question', 'referral'].includes(result.class)) await handoffAndLog(db, contact, account, result.class, result.summary)
