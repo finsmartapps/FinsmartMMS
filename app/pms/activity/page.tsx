@@ -16,7 +16,7 @@ type Params = { range?: string; user?: string; module?: string; show?: string; b
 
 const PAGE = 300
 const RANGES = [['today', 'Today'], ['yesterday', 'Yesterday'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days']] as const
-const MODULES = ['Projects', 'Sales', 'Marketing', 'Account Pursuit', 'Warehouse', 'Advocacy', 'MS Social', 'Admin']
+const MODULES = ['Projects', 'Sales', 'Marketing', 'Account Pursuit', 'ABM Engagement', 'Warehouse', 'Advocacy', 'MS Social', 'Admin']
 const SHOW: Record<string, { label: string; kinds: Kind[] | null }> = {
   work: { label: 'Work done', kinds: ['create', 'update', 'complete', 'delete'] },
   visits: { label: 'Pages opened', kinds: ['visit'] },

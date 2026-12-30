@@ -9,11 +9,11 @@ type Role = 'admin' | 'manager' | 'telecaller' | 'warehouse_user' | 'employee'
 interface UserRow {
   id: string; name: string; email: string; role: Role | null; is_active: boolean
   has_sales: boolean; has_marketing: boolean
-  has_warehouse: boolean; has_advocacy: boolean; has_ms_social: boolean; has_account_pursuit: boolean; has_pms: boolean; created_at: string
+  has_warehouse: boolean; has_advocacy: boolean; has_ms_social: boolean; has_account_pursuit: boolean; has_engagement: boolean; has_pms: boolean; created_at: string
 }
 
-type ModuleKey = 'has_sales' | 'has_marketing' | 'has_warehouse' | 'has_advocacy' | 'has_ms_social' | 'has_account_pursuit' | 'has_pms'
-type TabKey    = 'all' | 'sales' | 'marketing' | 'warehouse' | 'advocacy' | 'ms_social' | 'account_pursuit' | 'pms'
+type ModuleKey = 'has_sales' | 'has_marketing' | 'has_warehouse' | 'has_advocacy' | 'has_ms_social' | 'has_account_pursuit' | 'has_engagement' | 'has_pms'
+type TabKey    = 'all' | 'sales' | 'marketing' | 'warehouse' | 'advocacy' | 'ms_social' | 'account_pursuit' | 'engagement' | 'pms'
 
 const MODULES: { key: ModuleKey; label: string; dot: string; tab: TabKey }[] = [
   { key: 'has_sales',     label: 'Sales',     dot: 'bg-[#DC2626]', tab: 'sales'     },
@@ -22,6 +22,7 @@ const MODULES: { key: ModuleKey; label: string; dot: string; tab: TabKey }[] = [
   { key: 'has_advocacy',  label: 'Advocacy',  dot: 'bg-[#5856D6]', tab: 'advocacy'  },
   { key: 'has_ms_social', label: 'MS Social', dot: 'bg-pink-500',  tab: 'ms_social' },
   { key: 'has_account_pursuit', label: 'Account Pursuit', dot: 'bg-teal-500', tab: 'account_pursuit' },
+  { key: 'has_engagement', label: 'ABM Engagement', dot: 'bg-violet-500', tab: 'engagement' },
   { key: 'has_pms', label: 'Projects', dot: 'bg-rose-500', tab: 'pms' },
   { key: 'has_pms', label: 'Projects', dot: 'bg-rose-500', tab: 'pms' },
 ]
@@ -34,6 +35,7 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: 'advocacy',  label: 'Advocacy'  },
   { key: 'ms_social', label: 'MS Social' },
   { key: 'account_pursuit', label: 'Account Pursuit' },
+  { key: 'engagement', label: 'ABM Engagement' },
   { key: 'pms', label: 'Projects' },
 ]
 
@@ -49,7 +51,7 @@ const BLANK_FORM = {
   name: '', email: '', password: '',
   role: 'telecaller' as Role,
   has_sales: false, has_marketing: false,
-  has_warehouse: false, has_advocacy: false, has_ms_social: false, has_account_pursuit: false, has_pms: false,
+  has_warehouse: false, has_advocacy: false, has_ms_social: false, has_account_pursuit: false, has_engagement: false, has_pms: false,
 }
 
 const inputCls = 'w-full border border-[#E5E5EA] rounded-xl px-3 py-2.5 text-sm text-[#1D1D1F] focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-400/10 transition bg-[#FAFAFA] placeholder-[#AEAEB2]'
@@ -95,11 +97,11 @@ function ModuleCheckbox({ label, dot, checked, onChange, disabled }: { label: st
   )
 }
 
-type ModuleState = { has_sales: boolean; has_marketing: boolean; has_warehouse: boolean; has_advocacy: boolean; has_ms_social: boolean; has_account_pursuit: boolean; has_pms: boolean }
+type ModuleState = { has_sales: boolean; has_marketing: boolean; has_warehouse: boolean; has_advocacy: boolean; has_ms_social: boolean; has_account_pursuit: boolean; has_engagement: boolean; has_pms: boolean }
 
 function getHints(role: Role, m: ModuleState): { type: 'info' | 'warning'; text: string }[] {
   const hints: { type: 'info' | 'warning'; text: string }[] = []
-  const noModules = !m.has_sales && !m.has_marketing && !m.has_warehouse && !m.has_advocacy && !m.has_ms_social && !m.has_account_pursuit && !m.has_pms
+  const noModules = !m.has_sales && !m.has_marketing && !m.has_warehouse && !m.has_advocacy && !m.has_ms_social && !m.has_account_pursuit && !m.has_engagement && !m.has_pms
 
   if (role === 'warehouse_user') {
     hints.push({ type: 'info', text: 'Warehouse Users get a simplified shipment queue view with no sidebar — designed for external partners like GTL Delivers.' })
@@ -171,7 +173,7 @@ export default function AdminUsersPage() {
 
   // Edit modal
   const [editUser, setEditUser]       = useState<UserRow | null>(null)
-  const [editForm, setEditForm]       = useState<{ role: Role; has_sales: boolean; has_marketing: boolean; has_warehouse: boolean; has_advocacy: boolean; has_ms_social: boolean; has_account_pursuit: boolean; has_pms: boolean }>({ role: 'telecaller', has_sales: false, has_marketing: false, has_warehouse: false, has_advocacy: false, has_ms_social: false, has_account_pursuit: false, has_pms: false })
+  const [editForm, setEditForm]       = useState<{ role: Role; has_sales: boolean; has_marketing: boolean; has_warehouse: boolean; has_advocacy: boolean; has_ms_social: boolean; has_account_pursuit: boolean; has_engagement: boolean; has_pms: boolean }>({ role: 'telecaller', has_sales: false, has_marketing: false, has_warehouse: false, has_advocacy: false, has_ms_social: false, has_account_pursuit: false, has_engagement: false, has_pms: false })
   const [editError, setEditError]     = useState('')
   const [savingEdit, setSavingEdit]   = useState(false)
 
@@ -207,7 +209,7 @@ export default function AdminUsersPage() {
 
   function openEdit(u: UserRow) {
     setEditUser(u)
-    setEditForm({ role: u.role ?? 'telecaller', has_sales: u.has_sales, has_marketing: u.has_marketing, has_warehouse: u.has_warehouse, has_advocacy: u.has_advocacy, has_ms_social: u.has_ms_social, has_account_pursuit: u.has_account_pursuit, has_pms: u.has_pms })
+    setEditForm({ role: u.role ?? 'telecaller', has_sales: u.has_sales, has_marketing: u.has_marketing, has_warehouse: u.has_warehouse, has_advocacy: u.has_advocacy, has_ms_social: u.has_ms_social, has_account_pursuit: u.has_account_pursuit, has_engagement: u.has_engagement, has_pms: u.has_pms })
     setEditError('')
   }
 
@@ -447,7 +449,7 @@ export default function AdminUsersPage() {
                             onChange={() => setForm(f => ({
                               ...f,
                               role: r.value,
-                              ...(r.value === 'warehouse_user' ? { has_sales: false, has_marketing: false, has_warehouse: true, has_advocacy: false, has_ms_social: false, has_account_pursuit: false, has_pms: false } : {}),
+                              ...(r.value === 'warehouse_user' ? { has_sales: false, has_marketing: false, has_warehouse: true, has_advocacy: false, has_ms_social: false, has_account_pursuit: false, has_engagement: false, has_pms: false } : {}),
                             }))} />
                           <Icon size={13} />
                           <span className="text-[12px] font-medium">{r.label}</span>
@@ -510,7 +512,7 @@ export default function AdminUsersPage() {
                             onChange={() => setEditForm(f => ({
                               ...f,
                               role: r.value,
-                              ...(r.value === 'warehouse_user' ? { has_sales: false, has_marketing: false, has_warehouse: true, has_advocacy: false, has_ms_social: false, has_account_pursuit: false, has_pms: false } : {}),
+                              ...(r.value === 'warehouse_user' ? { has_sales: false, has_marketing: false, has_warehouse: true, has_advocacy: false, has_ms_social: false, has_account_pursuit: false, has_engagement: false, has_pms: false } : {}),
                             }))} />
                           <Icon size={13} />
                           <span className="text-[12px] font-medium">{r.label}</span>

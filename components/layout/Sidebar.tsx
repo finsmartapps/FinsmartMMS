@@ -11,7 +11,7 @@ import {
   BarChart2, ClipboardList,
   Inbox, Settings, ChevronDown, ChevronRight,
   Package, CalendarDays, Truck, FileBarChart2, Users,
-  Megaphone, Trophy, LayoutList, Share2, Target, Clock, Radar, BadgeDollarSign, Activity, ArrowUpRight,
+  Megaphone, Trophy, LayoutList, Share2, Target, Clock, Radar, BadgeDollarSign, Activity, ArrowUpRight, Building2, Lightbulb, PenLine,
 } from 'lucide-react'
 
 interface NavLink {
@@ -35,6 +35,7 @@ interface Props {
   hasAdvocacy: boolean
   hasMsSocial: boolean
   hasAccountPursuit: boolean
+  hasEngagement: boolean
   hasPms?: boolean
   allowedSalesModules: string[]
 }
@@ -90,6 +91,22 @@ function getAccountPursuitGroups(isManagerOrAdmin: boolean): NavGroup[] {
   return [{ label: null, links }]
 }
 
+// ── ABM Engagement nav ───────────────────────────────────────────────────────
+
+const engagementGroups: NavGroup[] = [
+  {
+    label: null,
+    links: [
+      { href: '/engagement',          label: 'Today',              icon: CalendarCheck },
+      { href: '/engagement/contacts', label: 'Contacts',           icon: Users         },
+      { href: '/engagement/firms',    label: 'Firms',              icon: Building2     },
+      { href: '/engagement/drafts',   label: 'Drafts & approvals', icon: PenLine       },
+      { href: '/engagement/ideas',    label: 'Content ideas',      icon: Lightbulb     },
+      { href: '/engagement/progress', label: 'Progress',           icon: BarChart2     },
+    ],
+  },
+]
+
 // ── Admin nav ─────────────────────────────────────────────────────────────────
 
 const adminGroups: NavGroup[] = [
@@ -140,7 +157,7 @@ function filterByModules(groups: NavGroup[], allowedModules: string[]): NavGroup
 const exactRoots = [
   '/sales/manager', '/sales/telecaller', '/marketing', '/warehouse',
   '/settings', '/advocacy', '/admin/users', '/ms-social',
-  '/account-pursuit',
+  '/account-pursuit', '/engagement',
 ]
 
 function ModuleSection({
@@ -223,6 +240,7 @@ interface NavContentProps {
   hasAdvocacy: boolean
   hasMsSocial: boolean
   hasAccountPursuit: boolean
+  hasEngagement: boolean
   hasPms?: boolean
   isManager: boolean
   isAdmin: boolean
@@ -256,7 +274,7 @@ function getAdvocacyGroups(isAdmin: boolean): NavGroup[] {
 }
 
 function NavContent({
-  hasSales, hasMarketing, hasWarehouse, hasAdvocacy, hasMsSocial, hasAccountPursuit, hasPms,
+  hasSales, hasMarketing, hasWarehouse, hasAdvocacy, hasMsSocial, hasAccountPursuit, hasEngagement, hasPms,
   isManager, isAdmin, salesGroups, pathname, onNav,
 }: NavContentProps) {
   return (
@@ -311,6 +329,15 @@ function NavContent({
           label="Account Pursuit"
           color="bg-teal-500"
           groups={getAccountPursuitGroups(isManager || isAdmin)}
+          pathname={pathname}
+          onNav={onNav}
+        />
+      )}
+      {hasEngagement && (
+        <ModuleSection
+          label="ABM Engagement"
+          color="bg-violet-500"
+          groups={engagementGroups}
           pathname={pathname}
           onNav={onNav}
         />
@@ -390,6 +417,7 @@ export function Sidebar({
   hasAdvocacy,
   hasMsSocial,
   hasAccountPursuit,
+  hasEngagement,
   hasPms,
   allowedSalesModules,
 }: Props) {
@@ -409,6 +437,7 @@ export function Sidebar({
     : hasMarketing ? '/marketing'
     : hasAdvocacy ? '/advocacy'
     : hasAccountPursuit ? '/account-pursuit'
+    : hasEngagement ? '/engagement'
     : '/warehouse'
 
   async function handleLogout() {
@@ -421,7 +450,7 @@ export function Sidebar({
   }
 
   const navProps: NavContentProps = {
-    hasSales, hasMarketing, hasWarehouse, hasAdvocacy, hasMsSocial, hasAccountPursuit, hasPms,
+    hasSales, hasMarketing, hasWarehouse, hasAdvocacy, hasMsSocial, hasAccountPursuit, hasEngagement, hasPms,
     salesGroups, pathname,
     isManager: salesRole === 'manager',
     isAdmin: salesRole === 'admin',

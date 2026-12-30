@@ -3,7 +3,7 @@
 import { createClient } from '@/lib/supabase/client'
 
 const MODULES: [string, string][] = [
-  ['/pms', 'Projects'], ['/sales', 'Sales'], ['/marketing', 'Marketing'], ['/account-pursuit', 'Account Pursuit'],
+  ['/pms', 'Projects'], ['/sales', 'Sales'], ['/marketing', 'Marketing'], ['/account-pursuit', 'Account Pursuit'], ['/engagement', 'ABM Engagement'],
   ['/warehouse', 'Warehouse'], ['/advocacy', 'Advocacy'], ['/ms-social', 'MS Social'], ['/admin', 'Admin'], ['/settings', 'Admin'],
 ]
 export const moduleOf = (path: string) => MODULES.find(([p]) => path === p || path.startsWith(p + '/'))?.[1] ?? 'App'

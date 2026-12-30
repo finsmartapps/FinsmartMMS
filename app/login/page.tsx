@@ -57,7 +57,7 @@ export default function LoginPage() {
 
     const { data: profile } = await supabase
       .from('profiles')
-      .select('role, has_sales, has_marketing, has_warehouse, has_advocacy, has_ms_social, has_account_pursuit, has_pms, is_active')
+      .select('role, has_sales, has_marketing, has_warehouse, has_advocacy, has_ms_social, has_account_pursuit, has_engagement, has_pms, is_active')
       .eq('id', data.user.id)
       .single()
 
@@ -82,6 +82,8 @@ export default function LoginPage() {
       router.push('/ms-social')
     } else if (profile.has_account_pursuit) {
       router.push('/account-pursuit')
+    } else if (profile.has_engagement) {
+      router.push('/engagement')
     } else if (profile.has_pms) {
       router.push('/pms')
     } else {

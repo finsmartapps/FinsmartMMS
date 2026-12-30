@@ -11,7 +11,7 @@ export default async function ProtectedLayout({ children }: { children: React.Re
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('name, role, has_sales, has_marketing, has_warehouse, has_advocacy, has_ms_social, has_account_pursuit, has_pms, is_active')
+    .select('name, role, has_sales, has_marketing, has_warehouse, has_advocacy, has_ms_social, has_account_pursuit, has_engagement, has_pms, is_active')
     .eq('id', user.id)
     .single()
 
@@ -47,6 +47,7 @@ export default async function ProtectedLayout({ children }: { children: React.Re
         hasAdvocacy={profile.has_advocacy ?? false}
         hasMsSocial={profile.has_ms_social ?? false}
         hasAccountPursuit={profile.has_account_pursuit ?? false}
+        hasEngagement={profile.has_engagement ?? false}
         hasPms={profile.has_pms ?? false}
         allowedSalesModules={allowedSalesModules}
       />
