@@ -5,7 +5,7 @@
 
 import { sendPlain, mailerConfigured } from './mailer'
 import { htmlFromPlain } from './signature'
-import { localClock } from './clock'
+import { localClock, sendingPaused } from './clock'
 import type { AbmAgentSettings } from '@/lib/account-pursuit/types'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -119,6 +119,7 @@ export async function sendApprovedDrafts(db: Db, opts: { limit?: number; draftId
   const { data: settings } = await db.from('abm_agent_settings').select('*').eq('id', 1).single()
   if (!settings) return { sent: 0, remainingToday: 0, note: 'agent settings missing, run the migration', outcomes: [] }
   if (settings.kill_switch) return { sent: 0, remainingToday: 0, note: 'kill switch is ON, nothing sends', outcomes: [] }
+  if (sendingPaused()) return { sent: 0, remainingToday: 0, note: 'holiday pause: outreach emails start again on 4 January', outcomes: [] }
   if (!mailerConfigured()) return { sent: 0, remainingToday: 0, note: 'outreach mailbox not configured (ABM_SMTP_*)', outcomes: [] }
 
   const clock = localClock(settings.timezone)
