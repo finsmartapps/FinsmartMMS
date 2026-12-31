@@ -18,8 +18,10 @@ export function rangeOf(period: Period, day: string): { from: string; to: string
 }
 export const step = (period: Period, day: string, dir: 1 | -1) => { const r = rangeOf(period, day); return dir === 1 ? shift(r.to, 1) : shift(r.from, -1) }
 export const daysIn = (from: string, to: string) => { const out: string[] = []; for (let d = from; d <= to; d = shift(d, 1)) out.push(d); return out }
-/** Start of `day` in India, and start of the day after `to`, for database filters. */
-export const bounds = (from: string, to: string) => ({ gte: `${from}T00:00:00+05:30`, lt: `${shift(to, 1)}T00:00:00+05:30` })
+/** Everything recorded before this moment (31 Dec 2026, 12:00 pm India time) was setup and testing, so it is not counted. */
+const COUNT_FROM = '2026-12-31T12:00:00+05:30'
+/** Start of `day` in India (never before COUNT_FROM), and start of the day after `to`, for database filters. */
+export const bounds = (from: string, to: string) => ({ gte: Date.parse(`${from}T00:00:00+05:30`) < Date.parse(COUNT_FROM) ? COUNT_FROM : `${from}T00:00:00+05:30`, lt: `${shift(to, 1)}T00:00:00+05:30` })
 
 const STEP_FIELDS: Record<string, string> = {
   website_done_at: 'Review the website', capacity_done_at: 'Check capacity signals', people_done_at: 'Identify relevant people',
