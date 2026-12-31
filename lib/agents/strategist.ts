@@ -97,6 +97,22 @@ const SUBJECT_STYLES = [
   'their firm name plus one topic word',
   'a plain statement, like a note between colleagues',
 ]
+// Follow-ups are short, polite meeting requests (a style Chirag picked on 2026-12-31), worded differently each time
+// so hundreds of them never share one skeleton.
+const FOLLOWUP_OPENINGS = [
+  'open by requesting a quick 15-minute virtual meeting to understand how something works for their team today',
+  'open with the topic in a few words, then ask for a short virtual meeting about it',
+  'open by asking whether a brief virtual meeting would be possible, naming the topic in the same sentence',
+  'open by saying you would like to understand how their firm handles the topic, and suggest a 15-minute call for it',
+]
+const FOLLOWUP_STRUCTURES = ['one sentence that carries both the request and what they get from it', 'two short sentences: the request, then what you would share']
+const FOLLOWUP_CTAS = [
+  'ask whether any day this week or next would suit, and offer to send the invite',
+  'ask them to share a time that works, and say you will send the invite',
+  'ask which day is easiest for them in the coming days, and say you will work around it',
+  'ask whether mornings or afternoons suit them better, and offer to send the invite',
+]
+const FOLLOWUP_LENGTHS = [30, 38, 45]
 const GREETINGS = ['Hi {first},', 'Hi {first},', 'Hello {first},', '{first},']
 const LENGTHS = [55, 75, 95]
 
@@ -113,8 +129,8 @@ export function roleContext(title: string | null | undefined): string {
 
 export function stepGoal(step: number): string {
   if (step <= 1) return 'TOUCH 1 — a clear, specific cold email with exactly three parts: (1) one sentence tying to the FACT or their role, (2) one plain sentence saying who you are and what Finsmart does , (3) ONE specific question they can answer in a single line. The body itself does not ask for a call or time; a separate calendar line is added after it.'
-  if (step === 2) return 'TOUCH 2 — they did not reply to the first email. Add one genuinely useful observation relevant to them, using a DIFFERENT angle from the first email. Say in one short plain sentence what Finsmart does, worded differently from the earlier email. Do not say "following up" or "checking in". Keep it shorter than the first email. End with one easy question. No meeting grab.'
-  return 'TOUCH 3 — a short, low-pressure close-the-loop note. Say in one short plain sentence what Finsmart does, worded differently from the earlier emails, so the reader knows what the door is open to. Leave the door open, make it easy to ignore. No pressure.'
+  if (step === 2) return 'TOUCH 2: they did not reply to the first email. Politely ask for a short virtual meeting about ONE topic that matters to them, different from the first email, and say what they would get from it.'
+  return 'TOUCH 3: the last email. The same polite request for a short virtual meeting, on a topic not used before, a little shorter and with no pressure.'
 }
 
 const RESEARCH_PRIORITY: Record<string, number> = { trigger: 0, people: 1, hiring: 2, growth: 3, award: 4, service: 5, tech: 6, other: 7 }
@@ -144,18 +160,20 @@ export function plan(input: {
   research?: ResearchFact[]
 }): Brief {
   const facts = [...researchToFacts(input.research ?? []), ...collectFacts(input.account)]
-  const strong = facts.filter(f => !isWeakFact(f.key))
+  // a membership is not something to hold a meeting about, so follow-ups never build on one
+  const strong = facts.filter(f => !isWeakFact(f.key) && !(input.step > 1 && f.key === 'associations'))
   const top = (strong.length ? strong : facts).slice(0, 5)
   // an unused fact first; when all were used, the one used longest ago (usedFactKeys is newest first)
   const age = (f: Fact) => { const i = input.usedFactKeys.indexOf(f.key); return i < 0 ? Infinity : i }
   const fact = top.length ? top.reduce((best, f) => (age(f) > age(best) ? f : best)) : null
 
   const rv = input.recentVariants
+  const followup = input.step > 1
   const variant: Variant = {
-    opening: pickOne(OPENINGS, rv.map(v => v.opening as string)),
-    structure: pickOne(STRUCTURES, rv.map(v => v.structure as string)),
-    targetWords: pickOne(LENGTHS, rv.map(v => v.targetWords as number)),
-    cta: pickOne(CTAS, rv.map(v => v.cta as string)),
+    opening: pickOne(followup ? FOLLOWUP_OPENINGS : OPENINGS, rv.map(v => v.opening as string)),
+    structure: pickOne(followup ? FOLLOWUP_STRUCTURES : STRUCTURES, rv.map(v => v.structure as string)),
+    targetWords: pickOne(followup ? FOLLOWUP_LENGTHS : LENGTHS, rv.map(v => v.targetWords as number)),
+    cta: pickOne(followup ? FOLLOWUP_CTAS : CTAS, rv.map(v => v.cta as string)),
     subjectStyle: pickOne(SUBJECT_STYLES, rv.map(v => v.subjectStyle as string)),
     greeting: pickOne(GREETINGS, []),
   }

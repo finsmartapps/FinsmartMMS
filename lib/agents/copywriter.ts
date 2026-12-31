@@ -3,7 +3,7 @@
 // so the signature is always exactly the three lines Finsmart uses.
 
 import { llmJson } from './llm'
-import { ctaOk } from './critic'
+import { ctaOk, timeAskOk } from './critic'
 import type { Brief } from './strategist'
 import type { AbmAccount, AbmContact, AbmAgentSettings } from '@/lib/account-pursuit/types'
 
@@ -50,11 +50,43 @@ THE CALL-TO-ACTION LINE (separate from the body, written by you)
 
 OUTPUT: strict JSON only: {"subject":"...","body":"...","cta":"..."}`
 
+// Follow-ups: a short, courteous request for a virtual meeting. One paragraph, then one line asking for a time.
+const FOLLOWUP_SYSTEM = (s: AbmAgentSettings) => `You are ${s.sender_name}, ${s.sender_title} at ${s.sender_company}. You are writing a short, courteous follow-up to ONE person who has not replied to your earlier email. It asks for a brief virtual meeting. It is polite, direct and easy to answer.
+
+THE STYLE TO LEARN FROM (written by another company about another product: learn its tone, length and order, never copy its sentences or its topic)
+"I wanted to request a quick 15-minute virtual meeting to understand how your CRM is working for your team today and share how we help companies reduce backlogs and simplify workflows.
+Would any day this week or next suit your schedule? Just share a time that works for you and I'll send the invite."
+
+WHAT MAKES IT WORK
+- It says straight away what is being asked for: a short meeting.
+- It is about THEM first (how something works for their team today), then what you would share.
+- It names one plain topic and one or two plain outcomes.
+- It makes answering easy: they only have to name a time.
+
+WRITE TWO PARTS
+1. "body": one short paragraph, 25 to 55 words. Request the meeting, name the ONE topic, and say in plain words what Finsmart Accounting does to help with it. Name Finsmart. The reader works at a CPA, accounting or advisory firm unless the firm details clearly say otherwise, so say "CPA firms" or "accounting firms", never "company accounting teams". Industries in the FACT are their CLIENTS' industries, not their own. Include the firm's name or "your team". No question about when to meet here.
+2. "cta": one or two short sentences, under 32 words, asking when suits them and offering to send the invite. Exactly one question mark.
+
+RULES
+- Choose the topic from the FACT when it gives you a real one (a service line, an office, software, hiring, a deal). Do not recite the fact, and never use firm size, age, location, awards or association memberships as the topic. If nothing fits, use everyday work for their role, such as month-end close, bookkeeping, tax preparation or busy-season workload.
+- Never invent anything about their firm or claim to know their problems.
+- The outcome is practical and plain: more hands for bookkeeping, month-end close or tax preparation, a lighter busy season, fewer backlogs. Never mention margins, profit, growth or "scaling".
+- Write complete, natural sentences that sound right read aloud. Say the reason for the meeting once. Do not explain why meetings are useful.
+- Never claim results, clients or experience: say "how we help CPA firms ...", never "how we have helped firms like yours".
+- Never use the words offshore, outsource, outsourcing, staffing, talent, overhead, headcount, cost savings, low cost, free or "dedicated team".
+- Never write "following up", "checking in", "circle back", "touch base", "reaching out", "hope this finds you", "love to", or any buzzword (streamline, leverage, seamless, robust, unlock).
+- Do not mention that they did not reply. No links, no calendar, no bullets, no exclamation marks, no em or en dashes. Use contractions such as "I'll".
+- No greeting line, no sign-off, no name at the start or the end: those are added separately.
+- "subject": 2 to 6 plain words about the topic.
+
+OUTPUT: strict JSON only: {"subject":"...","body":"...","cta":"..."}`
+
 export async function writeEmail(inp: WriteInput): Promise<{ subject: string; body: string; cta: string; provider: string; model: string }> {
   const { brief, account, contact, settings } = inp
   const c = contact
   const name = `${c.first_name} ${c.last_name ?? ''}`.trim()
 
+  const followup = brief.step > 1
   const user = `WHO YOU ARE WRITING TO
 ${name}, ${c.job_title ?? 'role unknown'} (${c.committee_role.replace('_', ' ')}) at ${account.name}.
 Firm: ${[account.industry, account.employee_size ? `about ${account.employee_size} people` : '', account.state].filter(Boolean).join(', ') || 'details unknown'}.
@@ -73,8 +105,8 @@ ${brief.stepGoal}
 SHAPE OF THIS EMAIL (follow all of these exactly so it is different from every other email)
 - ${brief.variant.opening}
 - structure: ${brief.variant.structure}
-- about ${brief.variant.targetWords} words (hard maximum 110)
-- ${brief.variant.cta}
+- about ${brief.variant.targetWords} words ${followup ? 'in the body (hard maximum 60)' : '(hard maximum 110)'}
+- ${followup ? 'the cta: ' : ''}${brief.variant.cta}
 - subject: ${brief.variant.subjectStyle}, 8 words maximum, sentence case or lowercase (never Title Case)
 - the BODY must use completely normal capitalisation and punctuation: capital letter at the start of every sentence and for names. Only the subject may be lowercase.
 
@@ -89,7 +121,7 @@ ${inp.instructions ? `\nEXTRA INSTRUCTION FROM THE USER: ${inp.instructions.slic
 Write the email now.`
 
   const { data, provider, model } = await llmJson<{ subject?: string; body?: string; cta?: string }>({
-    system: SYSTEM(settings), user, temperature: 0.95,
+    system: followup ? FOLLOWUP_SYSTEM(settings) : SYSTEM(settings), user, temperature: 0.95,
   })
   return {
     subject: (data.subject ?? '').toString().trim().replace(/^["']|["']$/g, ''),
@@ -128,13 +160,25 @@ const FALLBACK_CTA = [
   'I would be happy to connect with you to understand how your team handles this.',
   'I would welcome a no-obligation introductory call where Finsmart can explain how we support firms like yours.',
 ]
+const FALLBACK_TIME_ASK = [
+  "Would any day this week or next suit your schedule? Share a time that works for you and I'll send the invite.",
+  "Which day is easiest for you in the coming week? I'll work around your schedule and send the invite.",
+  "Is there a time this week or next that works for you? I'll send the invite once you let me know.",
+]
 const LINK_LEAD = ['Here is my calendar link:', 'You can choose a time here:', 'My calendar link, if that helps:']
 
 export function assemble(core: string, firstName: string, brief: Brief, s: AbmAgentSettings, cta?: string, lastName?: string | null): string {
-  const greeting = brief.variant.greeting.replace('{first}', firstName)
+  // "Julie R." in our records is greeted as "Julie"
+  const greeting = brief.variant.greeting.replace('{first}', firstName.trim().replace(/(?:\s+[A-Z]\.?)+$/, ''))
   const signature = [s.sender_name, s.sender_title, s.sender_company].join('\n')
+  const text = stripLeadingName(stripSignoff(core, s.sender_name), firstName, lastName)
+  // Follow-ups ask the reader to name a time, so they carry no booking link (the first email in the thread has it).
+  if (brief.step > 1) {
+    const ask = cta && timeAskOk(cta) ? cta : FALLBACK_TIME_ASK[(firstName.length + brief.step) % FALLBACK_TIME_ASK.length]
+    return `${greeting}\n\n${text}\n\n${ask}\n\nRegards,\n${signature}`
+  }
   // The writer supplies a relevant lead-in sentence; the link itself is always added in code. Bad or missing lead-in -> safe fallback.
   const lead = cta && ctaOk(cta) ? cta.replace(/[\s:,;]+$/, '').replace(/([^.?])$/, '$1.') : FALLBACK_CTA[(firstName.length + brief.step) % FALLBACK_CTA.length]
   const link = process.env.ABM_MEETING_LINK || 'https://finsmartaccounting.com/schedule-a-call/'
-  return `${greeting}\n\n${stripLeadingName(stripSignoff(core, s.sender_name), firstName, lastName)}\n\n${lead}\n${LINK_LEAD[(firstName.length + brief.step) % LINK_LEAD.length]} ${link}\n\nRegards,\n${signature}`
+  return `${greeting}\n\n${text}\n\n${lead}\n${LINK_LEAD[(firstName.length + brief.step) % LINK_LEAD.length]} ${link}\n\nRegards,\n${signature}`
 }

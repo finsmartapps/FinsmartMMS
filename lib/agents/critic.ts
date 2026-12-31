@@ -47,6 +47,15 @@ export function ctaOk(cta: string): boolean {
   return true
 }
 
+// The closing line of a follow-up: it must ask for a time, and read like a person.
+export function timeAskOk(ask: string): boolean {
+  const t = ask.trim()
+  if (t.length < 25 || t.length > 220 || (t.match(/\?/g) ?? []).length !== 1) return false
+  if (/https?:\/\/|www\.|[–—]|!|\bcalendar\b|\blink\b/i.test(t)) return false
+  if (!/\b(time|day|days|week|schedule|mornings?|afternoons?)\b/i.test(t)) return false
+  return !BANNED.some(b => b.re.test(t)) && !UNVERIFIABLE.test(t)
+}
+
 export function wordCount(s: string): number {
   return (s.match(/\b[\w'’-]+\b/g) ?? []).length
 }
@@ -101,6 +110,7 @@ export function critique(inp: CriticInput): QaResult {
   const soft = (m: string, p = 6) => { warnings.push(m); score -= p }
 
   const { subject, body } = inp
+  const followup = inp.step > 1      // follow-ups are short meeting requests, with their own limits
 
   // ── formatting that reads as marketing mail ──
   if (/[—–]/.test(body + subject)) hard('contains em/en dashes (strong AI tell) — use commas or periods')
@@ -112,7 +122,7 @@ export function critique(inp: CriticInput): QaResult {
 
   // ── banned phrases ──
   for (const b of BANNED) {
-    const m = body.match(b.re)
+    const m = (followup ? body.replace(/\b(10|15|20)[- ]minutes?\b/gi, 'short') : body).match(b.re)
     if (m) hard(`"${m[0]}" — ${b.why}`, 14)
   }
 
@@ -135,8 +145,15 @@ export function critique(inp: CriticInput): QaResult {
 
   // ── length ──
   const wc = wordCount(body)
-  if (wc < 35) hard(`too short (${wc} words)`)
-  if (wc > 130) hard(`too long (${wc} words) — cold emails should be under ~110`)
+  if (followup) {
+    if (wc < 18) hard(`too short (${wc} words)`)
+    if (wc > 70) hard(`too long (${wc} words), a follow-up should be under 60`)
+    if (!/\b(meeting|call|conversation|meet)\b/i.test(body)) hard('does not ask for a short meeting', 25)
+    if (/\bmargins?\b|\bprofit\w*|\bscal(e|ing)\b/i.test(body)) hard('talks about margins or scaling, name a plain practical outcome instead', 21)
+    if (/\bcompany accounting teams?\b/i.test(body)) soft('says "company accounting teams", check this is not a CPA firm', 8)
+  }
+  else if (wc < 35) hard(`too short (${wc} words)`)
+  else if (wc > 130) hard(`too long (${wc} words) — cold emails should be under ~110`)
   else if (wc > 110) soft(`a bit long (${wc} words)`, 4)
 
   // ── rhythm: LLM text has uniform sentence length ──
@@ -162,8 +179,8 @@ export function critique(inp: CriticInput): QaResult {
   const senderFirst = (inp.senderName ?? '').split(/\s+/)[0]
   if (senderFirst && new RegExp(`\\b${senderFirst}\\b`, 'i').test(body)) soft('repeats your own name in the body, the signature already has it', 6)
   const qs = (body.match(/\?/g) ?? []).length
-  if (inp.step <= 2 && qs === 0) hard('no question, end with one specific easy-to-answer question', 16)
-  if (qs > (inp.step === 1 ? 1 : 2)) hard('asks more than one question, keep touch 1 to a single specific question', 12)
+  if (!followup && qs === 0) hard('no question, end with one specific easy-to-answer question', 16)
+  if (qs > 1) hard('asks more than one question, keep it to a single one', 12)
   if (/\b(thought or two|open to (hearing|swapping|exchanging|a chat|connecting)|if you would find that useful|worth a (chat|conversation))\b/i.test(body)) hard('vague ask, replace with one specific question', 14)
   if (/\b(one|two|three|four|five|six|seven|eight|nine)\s+(hundred|thousand)\b|\bone hundred\b/i.test(body)) soft('numbers should be digits (e.g. 140)', 4)
 
@@ -172,13 +189,14 @@ export function critique(inp: CriticInput): QaResult {
   const firmTokens = firm.split(/\s+/).filter(t => t.length > 3)
   const lowerBody = body.toLowerCase()
   const mentionsFirm = firmTokens.length === 0 || firmTokens.some(t => lowerBody.includes(t))
-  if (!mentionsFirm) soft('does not mention the firm by name', 8)
+  if (!mentionsFirm && !(followup && /\byour (team|firm)\b/i.test(body))) soft('does not mention the firm by name', 8)
 
   if (inp.factText) {
     const keys = inp.factText.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(t => t.length > 4)
     const hits = keys.filter(k => lowerBody.includes(k)).length
-    if (keys.length > 0 && hits === 0) hard('does not actually use the account-specific fact it was given', 20)
-    if (inp.weakFact) soft('built only on firm size or location, research the firm for a sharper email', 12)
+    if (keys.length > 0 && hits === 0 && !followup) hard('does not actually use the account-specific fact it was given', 20)
+    if (keys.length > 0 && hits === 0 && followup && !inp.weakFact) soft('general topic, does not use what we know about the firm', 6)
+    if (inp.weakFact && !followup) soft('built only on firm size or location, research the firm for a sharper email', 12)
   } else {
     soft('no account-specific fact available — add a compelling event / pain to the account for a sharper email', 10)
   }
@@ -186,7 +204,7 @@ export function critique(inp: CriticInput): QaResult {
   // ── grounding: numbers and proper names must come from the research / account data ──
   if (inp.allowedText) {
     const allowed = ' ' + inp.allowedText.toLowerCase().replace(/[‘’]/g, "'").replace(/[^a-z0-9$%.' ]+/g, ' ').replace(/\s+/g, ' ') + ' '
-    const nums = [...new Set((body.match(/\b\d[\d,]*(?:\.\d+)?%?/g) ?? []).map(n => n.replace(/,/g, '')))]
+    const nums = [...new Set(((followup ? body.replace(/\b(10|15|20)[- ]minutes?\b/gi, 'short') : body).match(/\b\d[\d,]*(?:\.\d+)?%?/g) ?? []).map(n => n.replace(/,/g, '')))]
       .filter(n => n.replace(/\D/g, '').length >= 2)
     const numSrc = ' ' + (inp.numbersText ?? inp.allowedText).toLowerCase().replace(/,/g, '') + ' '
     const badNums = nums.filter(n => !new RegExp('(?<![0-9.])' + n.replace('%', '').replace(/[.]/g, BS + '.') + '(?![0-9])').test(numSrc))
@@ -204,7 +222,8 @@ export function critique(inp: CriticInput): QaResult {
     const bodyLower = ' ' + body.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ') + ' '
     const COMMON = new Set(['growth', 'growing', 'capacity', 'office', 'offices', 'season', 'busy', 'workload', 'workloads', 'team', 'teams', 'practice', 'practices', 'clients', 'client', 'firm', 'firms', 'about', 'question', 'questions', 'plans', 'planning', 'coverage', 'handle', 'handling', 'managing', 'manage', 'expansion', 'merger', 'acquisition', 'integration', 'integrating', 'closing', 'close', 'month', 'quarter', 'review', 'reviews', 'tax', 'audit', 'accounting', 'advisory', 'staff', 'peak', 'periods', 'period', 'thoughts', 'idea', 'ideas', 'quick', 'general', 'support', 'process', 'processes', 'balance', 'balancing', 'scaling', 'scale', 'ahead', 'before', 'after', 'during', 'across', 'multi', 'multiple', 'location', 'locations', 'workflow', 'workflows', 'bandwidth', 'prep', 'seasonal', 'strategy', 'operations', 'operational', 'partners', 'partner', 'leadership', 'role', 'work'])
     const strangeSubject = (subject.toLowerCase().match(/[a-z]{5,}/g) ?? []).filter(w => !COMMON.has(w) && !allowed.includes(w) && !bodyLower.includes(w))
-    if (strangeSubject.length) hard(`subject has word(s) not found in the email or research: ${strangeSubject.slice(0, 3).join(', ')}`, 16)
+    // a follow-up goes out under the first email's subject, so its own subject is never seen
+    if (strangeSubject.length && !followup) hard(`subject has word(s) not found in the email or research: ${strangeSubject.slice(0, 3).join(', ')}`, 16)
 
     const badNames = [...names].filter(n => !allowed.includes(n.toLowerCase()))
     if (badNames.length) hard(`name(s) not found in the research: ${badNames.slice(0, 4).join(', ')}`, 16)
@@ -213,14 +232,16 @@ export function critique(inp: CriticInput): QaResult {
   // ── duplicate / template detection against earlier drafts ──
   let maxSim = 0
   let sameOpening = false
-  const myFirst = (sentences(body)[0] ?? '').toLowerCase().split(/\s+/).slice(0, 5).join(' ')
+  const openLen = followup ? 12 : 5     // meeting requests start alike, so compare more of the sentence
+  const myFirst = (sentences(body)[0] ?? '').toLowerCase().split(/\s+/).slice(0, openLen).join(' ')
   for (const prev of inp.corpus) {
     maxSim = Math.max(maxSim, similarity(body, prev))
-    const pf = (sentences(prev)[0] ?? '').toLowerCase().split(/\s+/).slice(0, 5).join(' ')
+    const pf = (sentences(prev)[0] ?? '').toLowerCase().split(/\s+/).slice(0, openLen).join(' ')
     if (myFirst && pf && myFirst === pf) sameOpening = true
   }
-  if (maxSim > 0.3) hard(`too similar to an earlier email (${Math.round(maxSim * 100)}% overlap) — reads as a template`, 25)
-  else if (maxSim > 0.18) soft(`overlaps ${Math.round(maxSim * 100)}% with an earlier email`, 6)
+  // short meeting requests share more wording than first emails do
+  if (maxSim > (followup ? 0.55 : 0.3)) hard(`too similar to an earlier email (${Math.round(maxSim * 100)}% overlap) — reads as a template`, 25)
+  else if (maxSim > (followup ? 0.45 : 0.18)) soft(`overlaps ${Math.round(maxSim * 100)}% with an earlier email`, 6)
   if (sameOpening) hard('starts the same way as an earlier email', 15)
 
   score = Math.max(0, Math.min(100, score))
