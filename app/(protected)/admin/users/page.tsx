@@ -26,7 +26,6 @@ const MODULES: { key: ModuleKey; label: string; dot: string; tab: TabKey }[] = [
   { key: 'has_account_pursuit', label: 'Account Pursuit', dot: 'bg-teal-500', tab: 'account_pursuit' },
   { key: 'has_engagement', label: 'ABM Engagement', dot: 'bg-violet-500', tab: 'engagement' },
   { key: 'has_pms', label: 'Projects', dot: 'bg-rose-500', tab: 'pms' },
-  { key: 'has_pms', label: 'Projects', dot: 'bg-rose-500', tab: 'pms' },
 ]
 
 const TABS: { key: TabKey; label: string }[] = [
@@ -332,7 +331,7 @@ export default function AdminUsersPage() {
         </div>
 
         {/* Tabs */}
-        <div className="flex items-center gap-1 px-6 pt-3 pb-0 border-b border-[#F2F2F7] overflow-x-auto">
+        <div className="flex items-center gap-1 px-6 pt-3 pb-0 border-b border-[#F2F2F7] overflow-x-auto overflow-y-hidden">
           {TABS.map(tab => {
             const count = tabCount(tab.key)
             const active = activeTab === tab.key
