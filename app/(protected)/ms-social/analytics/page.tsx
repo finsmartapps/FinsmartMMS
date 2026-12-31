@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { can } from '@/lib/permissions'
+import { createAuthAdminClient, createClient } from '@/lib/supabase/server'
 import { MsSocialAnalyticsClient } from '@/components/ms-social/MsSocialAnalyticsClient'
 
 export const revalidate = 0
@@ -11,15 +12,16 @@ export default async function MsSocialAnalyticsPage() {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('role')
+    .select('*')
     .eq('id', user.id)
     .single()
 
-  if (!profile || (profile.role !== 'manager' && profile.role !== 'admin')) {
+  if (!can(profile, 'ms_social.review')) {
     redirect('/ms-social')
   }
 
-  const { data: postsRaw } = await supabase
+  // Access is checked above. The server key is needed for author names, which only managers can read.
+  const { data: postsRaw } = await createAuthAdminClient()
     .from('ms_social_posts')
     .select('*, creator:profiles!created_by(name)')
     .order('created_at', { ascending: false })

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import { can, cleanPermissions, isBoss, PERMISSIONS } from '@/lib/permissions'
 import { Plus, Loader2, Pencil, Trash2, Shield, ShieldCheck, ShieldAlert, Star, Info, AlertTriangle } from 'lucide-react'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -9,7 +10,7 @@ type Role = 'admin' | 'manager' | 'telecaller' | 'warehouse_user' | 'employee'
 interface UserRow {
   id: string; name: string; email: string; role: Role | null; is_active: boolean
   has_sales: boolean; has_marketing: boolean
-  has_warehouse: boolean; has_advocacy: boolean; has_ms_social: boolean; has_account_pursuit: boolean; has_engagement: boolean; has_pms: boolean; has_ai_visibility?: boolean; created_at: string
+  has_warehouse: boolean; has_advocacy: boolean; has_ms_social: boolean; has_account_pursuit: boolean; has_engagement: boolean; has_pms: boolean; has_ai_visibility: boolean; permissions?: string[]; created_at: string
 }
 
 type ModuleKey = 'has_sales' | 'has_marketing' | 'has_warehouse' | 'has_advocacy' | 'has_ms_social' | 'has_account_pursuit' | 'has_engagement' | 'has_pms' | 'has_ai_visibility'
@@ -54,6 +55,7 @@ const BLANK_FORM = {
   role: 'telecaller' as Role,
   has_sales: false, has_marketing: false,
   has_warehouse: false, has_advocacy: false, has_ms_social: false, has_account_pursuit: false, has_engagement: false, has_pms: false, has_ai_visibility: false,
+  permissions: [] as string[],
 }
 
 const inputCls = 'w-full border border-[#E5E5EA] rounded-xl px-3 py-2.5 text-sm text-[#1D1D1F] focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-400/10 transition bg-[#FAFAFA] placeholder-[#AEAEB2]'
@@ -99,7 +101,33 @@ function ModuleCheckbox({ label, dot, checked, onChange, disabled }: { label: st
   )
 }
 
-type ModuleState = { has_sales: boolean; has_marketing: boolean; has_warehouse: boolean; has_advocacy: boolean; has_ms_social: boolean; has_account_pursuit: boolean; has_engagement: boolean; has_pms: boolean; has_ai_visibility?: boolean }
+/** Module switches, with the permissions that belong to a module shown under it once the module is on. */
+function AccessList({ value, onToggle, onPermissions }: {
+  value: Record<ModuleKey, boolean> & { role: Role; permissions?: string[] }
+  onToggle: (key: ModuleKey) => void
+  onPermissions: (list: string[]) => void
+}) {
+  const list = value.permissions, boss = isBoss(value.role)
+  return (
+    <div className="space-y-2">
+      {MODULES.map(m => (
+        <div key={m.key}>
+          <ModuleCheckbox label={m.label} dot={m.dot} checked={value[m.key]}
+            disabled={value.role === 'warehouse_user' && m.key !== 'has_warehouse'} onChange={() => onToggle(m.key)} />
+          {list && value[m.key] && PERMISSIONS.filter(p => p.module === m.key).map(p => (
+            <label key={p.key} className={`ml-7 mt-1.5 flex items-center gap-2.5 text-[13px] ${boss ? 'text-[#6E6E73]' : 'text-[#1D1D1F] cursor-pointer'}`}>
+              <input type="checkbox" className="w-4 h-4 accent-violet-600" checked={boss || list.includes(p.key)} disabled={boss}
+                onChange={() => onPermissions(list.includes(p.key) ? list.filter(k => k !== p.key) : [...list, p.key])} />
+              {p.label}{boss && <span className="text-[12px]">(always on for this role)</span>}
+            </label>
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+type ModuleState = { has_sales: boolean; has_marketing: boolean; has_warehouse: boolean; has_advocacy: boolean; has_ms_social: boolean; has_account_pursuit: boolean; has_engagement: boolean; has_pms: boolean; has_ai_visibility: boolean }
 
 function getHints(role: Role, m: ModuleState): { type: 'info' | 'warning'; text: string }[] {
   const hints: { type: 'info' | 'warning'; text: string }[] = []
@@ -161,6 +189,7 @@ function FormHints({ role, modules }: { role: Role; modules: ModuleState }) {
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function AdminUsersPage() {
   const [users, setUsers]                 = useState<UserRow[]>([])
+  const [amAdmin, setAmAdmin]             = useState(false)   // only an admin can make someone an admin
   const [loading, setLoading]             = useState(true)
   const [toast, setToast]                 = useState<{ msg: string; type: 'success' | 'error' } | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
@@ -175,7 +204,7 @@ export default function AdminUsersPage() {
 
   // Edit modal
   const [editUser, setEditUser]       = useState<UserRow | null>(null)
-  const [editForm, setEditForm]       = useState<{ role: Role; has_sales: boolean; has_marketing: boolean; has_warehouse: boolean; has_advocacy: boolean; has_ms_social: boolean; has_account_pursuit: boolean; has_engagement: boolean; has_pms: boolean; has_ai_visibility?: boolean }>({ role: 'telecaller', has_sales: false, has_marketing: false, has_warehouse: false, has_advocacy: false, has_ms_social: false, has_account_pursuit: false, has_engagement: false, has_pms: false })
+  const [editForm, setEditForm]       = useState<{ role: Role; has_sales: boolean; has_marketing: boolean; has_warehouse: boolean; has_advocacy: boolean; has_ms_social: boolean; has_account_pursuit: boolean; has_engagement: boolean; has_pms: boolean; has_ai_visibility: boolean; permissions?: string[] }>({ role: 'telecaller', has_sales: false, has_marketing: false, has_warehouse: false, has_advocacy: false, has_ms_social: false, has_account_pursuit: false, has_engagement: false, has_pms: false, has_ai_visibility: false })
   const [editError, setEditError]     = useState('')
   const [savingEdit, setSavingEdit]   = useState(false)
 
@@ -186,7 +215,7 @@ export default function AdminUsersPage() {
   const fetchUsers = useCallback(async () => {
     setLoading(true)
     const res = await fetch('/api/admin/users')
-    if (res.ok) { const d = await res.json(); setUsers(d.users ?? []) }
+    if (res.ok) { const d = await res.json(); setUsers(d.users ?? []); setAmAdmin(!!d.isAdmin) }
     else showToast('Failed to load users.', 'error')
     setLoading(false)
   }, [])
@@ -211,7 +240,7 @@ export default function AdminUsersPage() {
 
   function openEdit(u: UserRow) {
     setEditUser(u)
-    setEditForm({ role: u.role ?? 'telecaller', has_sales: u.has_sales, has_marketing: u.has_marketing, has_warehouse: u.has_warehouse, has_advocacy: u.has_advocacy, has_ms_social: u.has_ms_social, has_account_pursuit: u.has_account_pursuit, has_engagement: u.has_engagement, has_pms: u.has_pms, has_ai_visibility: u.has_ai_visibility })
+    setEditForm({ role: u.role ?? 'telecaller', has_sales: u.has_sales, has_marketing: u.has_marketing, has_warehouse: u.has_warehouse, has_advocacy: u.has_advocacy, has_ms_social: u.has_ms_social, has_account_pursuit: u.has_account_pursuit, has_engagement: u.has_engagement, has_pms: u.has_pms, has_ai_visibility: u.has_ai_visibility, permissions: u.permissions })
     setEditError('')
   }
 
@@ -231,14 +260,15 @@ export default function AdminUsersPage() {
     if (!editUser) return
     setEditError('')
     setSavingEdit(true)
+    const next = { ...editForm, permissions: editForm.permissions && cleanPermissions(editForm.permissions, editForm) }
     const res = await fetch(`/api/admin/users/${editUser.id}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(editForm),
+      body: JSON.stringify(next),
     })
     const data = await res.json()
     setSavingEdit(false)
     if (!res.ok) { setEditError(data.error ?? 'Failed to save.'); return }
-    setUsers(prev => prev.map(u => u.id === editUser.id ? { ...u, ...editForm } : u))
+    setUsers(prev => prev.map(u => u.id === editUser.id ? { ...u, ...next } : u))
     setEditUser(null); showToast('User updated.')
   }
 
@@ -266,7 +296,7 @@ export default function AdminUsersPage() {
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-[#1D1D1F] tracking-tight">Users & Access</h1>
-        <p className="text-[13px] text-[#AEAEB2] mt-1">Manage user accounts, roles, and module access</p>
+        <p className="text-[13px] text-[#AEAEB2] mt-1">Choose what each person can open and do. Click Edit next to a name.</p>
       </div>
 
       {/* Role legend */}
@@ -332,7 +362,7 @@ export default function AdminUsersPage() {
             <table className="w-full text-left">
               <thead>
                 <tr className="border-b border-[#F2F2F7]">
-                  {['Name / Email', 'Role', 'Modules', 'Status', ''].map(h => (
+                  {['Name / Email', 'Role', 'Access', 'Status', ''].map(h => (
                     <th key={h} className="px-5 py-3.5 text-[11px] font-semibold text-[#AEAEB2] uppercase tracking-wider last:text-right whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
@@ -361,6 +391,9 @@ export default function AdminUsersPage() {
                           <span key={m.key} className="flex items-center gap-1 text-[11px] font-medium text-[#6E6E73] bg-[#F5F5F7] px-2 py-0.5 rounded-full">
                             <span className={`w-1.5 h-1.5 rounded-full ${m.dot}`} />{m.label}
                           </span>
+                        ))}
+                        {u.permissions && !isBoss(u.role) && PERMISSIONS.filter(p => can(u, p.key)).map(p => (
+                          <span key={p.key} className="text-[11px] font-medium text-violet-800 bg-violet-50 px-2 py-0.5 rounded-full">{p.short}</span>
                         ))}
                         {!MODULES.some(m => u[m.key]) && <span className="text-[11px] text-[#AEAEB2]">—</span>}
                       </div>
@@ -441,7 +474,7 @@ export default function AdminUsersPage() {
                 <div>
                   <label className="block text-[11px] font-semibold text-[#6E6E73] uppercase tracking-wider mb-2">Role</label>
                   <div className="grid grid-cols-2 gap-2">
-                    {ROLES.map(r => {
+                    {ROLES.filter(r => r.value !== 'admin' || amAdmin).map(r => {
                       const Icon = r.icon
                       return (
                         <label key={r.value} className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition select-none ${
@@ -451,7 +484,7 @@ export default function AdminUsersPage() {
                             onChange={() => setForm(f => ({
                               ...f,
                               role: r.value,
-                              ...(r.value === 'warehouse_user' ? { has_sales: false, has_marketing: false, has_warehouse: true, has_advocacy: false, has_ms_social: false, has_account_pursuit: false, has_engagement: false, has_pms: false, has_ai_visibility: f.has_ai_visibility === undefined ? undefined : false } : {}),
+                              ...(r.value === 'warehouse_user' ? { has_sales: false, has_marketing: false, has_warehouse: true, has_advocacy: false, has_ms_social: false, has_account_pursuit: false, has_engagement: false, has_pms: false, has_ai_visibility: false } : {}),
                             }))} />
                           <Icon size={13} />
                           <span className="text-[12px] font-medium">{r.label}</span>
@@ -462,14 +495,8 @@ export default function AdminUsersPage() {
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-[#6E6E73] uppercase tracking-wider mb-2">Module Access</label>
-                  <div className="space-y-2">
-                    {MODULES.map(m => (
-                      <ModuleCheckbox key={m.key} label={m.label} dot={m.dot}
-                        checked={form[m.key]}
-                        disabled={form.role === 'warehouse_user' && m.key !== 'has_warehouse'}
-                        onChange={() => setForm(f => ({ ...f, [m.key]: !f[m.key] }))} />
-                    ))}
-                  </div>
+                  <AccessList value={{ ...form, permissions: users.some(u => u.permissions) ? form.permissions : undefined }}
+                    onToggle={key => setForm(f => ({ ...f, [key]: !f[key] }))} onPermissions={permissions => setForm(f => ({ ...f, permissions }))} />
                 </div>
                 <FormHints role={form.role} modules={form} />
                 {formError && <p className="text-[12px] text-red-600 bg-red-50 px-3 py-2 rounded-lg">{formError}</p>}
@@ -504,7 +531,7 @@ export default function AdminUsersPage() {
                 <div>
                   <label className="block text-[11px] font-semibold text-[#6E6E73] uppercase tracking-wider mb-2">Role</label>
                   <div className="grid grid-cols-2 gap-2">
-                    {ROLES.map(r => {
+                    {ROLES.filter(r => r.value !== 'admin' || amAdmin).map(r => {
                       const Icon = r.icon
                       return (
                         <label key={r.value} className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition select-none ${
@@ -514,7 +541,7 @@ export default function AdminUsersPage() {
                             onChange={() => setEditForm(f => ({
                               ...f,
                               role: r.value,
-                              ...(r.value === 'warehouse_user' ? { has_sales: false, has_marketing: false, has_warehouse: true, has_advocacy: false, has_ms_social: false, has_account_pursuit: false, has_engagement: false, has_pms: false, has_ai_visibility: f.has_ai_visibility === undefined ? undefined : false } : {}),
+                              ...(r.value === 'warehouse_user' ? { has_sales: false, has_marketing: false, has_warehouse: true, has_advocacy: false, has_ms_social: false, has_account_pursuit: false, has_engagement: false, has_pms: false, has_ai_visibility: false } : {}),
                             }))} />
                           <Icon size={13} />
                           <span className="text-[12px] font-medium">{r.label}</span>
@@ -525,14 +552,7 @@ export default function AdminUsersPage() {
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-[#6E6E73] uppercase tracking-wider mb-2">Module Access</label>
-                  <div className="space-y-2">
-                    {MODULES.map(m => (
-                      <ModuleCheckbox key={m.key} label={m.label} dot={m.dot}
-                        checked={!!editForm[m.key]}
-                        disabled={editForm.role === 'warehouse_user' && m.key !== 'has_warehouse'}
-                        onChange={() => setEditForm(f => ({ ...f, [m.key]: !f[m.key] }))} />
-                    ))}
-                  </div>
+                  <AccessList value={editForm} onToggle={key => setEditForm(f => ({ ...f, [key]: !f[key] }))} onPermissions={permissions => setEditForm(f => ({ ...f, permissions }))} />
                 </div>
                 <FormHints role={editForm.role} modules={editForm} />
                 {editError && <p className="text-[12px] text-red-600 bg-red-50 px-3 py-2 rounded-lg">{editError}</p>}

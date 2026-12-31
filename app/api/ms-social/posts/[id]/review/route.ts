@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { can } from '@/lib/permissions'
 import { createClient } from '@/lib/supabase/server'
 
 export async function PATCH(
@@ -11,11 +12,11 @@ export async function PATCH(
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('role')
+    .select('*')
     .eq('id', user.id)
     .single()
 
-  if (!profile || (profile.role !== 'manager' && profile.role !== 'admin')) {
+  if (!can(profile, 'ms_social.review')) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 

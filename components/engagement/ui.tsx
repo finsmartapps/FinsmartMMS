@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Loader2, X, Copy, Check, ExternalLink, AlertTriangle } from 'lucide-react'
+import { can } from '@/lib/permissions'
 import { createClient } from '@/lib/supabase/client'
 import { addWorkingDays, safeUrl, todayIST, type Option, type Team } from '@/lib/engagement/core'
 
@@ -10,7 +11,7 @@ export const btn = 'inline-flex items-center justify-center gap-1.5 rounded-xl p
 export const primary = `${btn} bg-violet-600 text-white hover:bg-violet-700`
 export const secondary = `${btn} border border-[#D1D1D6] bg-white text-[#1D1D1F] hover:border-violet-400 hover:text-violet-700`
 
-export interface Me { id: string; name: string; isManager: boolean }
+export interface Me { id: string; name: string; isManager: boolean; canSeeActivity: boolean }
 export interface Person { id: string; name: string }
 export interface Ctx { me: Me; team: Team; people: Person[] }
 
@@ -25,14 +26,14 @@ export function useCtx() {
       const { data: { user } } = await db.auth.getUser()
       if (!user) { if (live) setError('Please sign in again.'); return }
       const [p, s, t] = await Promise.all([
-        db.from('profiles').select('name, role').eq('id', user.id).single(),
+        db.from('profiles').select('*').eq('id', user.id).single(),
         db.from('eng_settings').select('approver_id, engager_id, researcher_id').eq('id', 1).single(),
         db.rpc('eng_team'),
       ])
       if (!live) return
       const e = p.error ?? s.error ?? t.error
       if (e) { setError(e.message); return }
-      setCtx({ me: { id: user.id, name: p.data!.name, isManager: ['manager', 'admin'].includes(p.data!.role ?? '') }, team: s.data as Team, people: (t.data ?? []) as Person[] })
+      setCtx({ me: { id: user.id, name: p.data!.name, isManager: ['manager', 'admin'].includes(p.data!.role ?? ''), canSeeActivity: can(p.data, 'engagement.activity') }, team: s.data as Team, people: (t.data ?? []) as Person[] })
     })()
     return () => { live = false }
   }, [])

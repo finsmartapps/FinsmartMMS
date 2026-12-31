@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { hasAiVisibility } from '@/lib/ai-visibility/access'
+import { can } from '@/lib/permissions'
 import { createClient } from '@/lib/supabase/server'
 import { ActivityBeacon } from '@/components/ActivityBeacon'
 import { Sidebar } from '@/components/layout/Sidebar'
@@ -12,7 +13,7 @@ export default async function ProtectedLayout({ children }: { children: React.Re
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('name, role, has_sales, has_marketing, has_warehouse, has_advocacy, has_ms_social, has_account_pursuit, has_engagement, has_pms, is_active')
+    .select('*')
     .eq('id', user.id)
     .single()
 
@@ -44,6 +45,9 @@ export default async function ProtectedLayout({ children }: { children: React.Re
       <Sidebar
         userName={profile.name}
         salesRole={profile.role}
+        canManageMissions={can(profile, 'advocacy.manage')}
+        canReviewPosts={can(profile, 'ms_social.review')}
+        canSeeEngagementActivity={can(profile, 'engagement.activity')}
         hasSales={profile.has_sales}
         hasMarketing={profile.has_marketing}
         hasAiVisibility={aiVisibilityOnly}

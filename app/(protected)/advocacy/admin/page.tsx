@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { canManageMissions } from '@/lib/advocacy-access'
+import { can } from '@/lib/permissions'
 import { createClient } from '@/lib/supabase/server'
 import { AdminClient } from '@/components/advocacy/AdminClient'
 import type { AdvocacyMission } from '@/lib/types'
@@ -13,11 +13,11 @@ export default async function AdvocacyAdminPage() {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('role, has_marketing')
+    .select('*')
     .eq('id', user.id)
     .single()
 
-  if (!canManageMissions(profile)) {
+  if (!can(profile, 'advocacy.manage')) {
     redirect('/advocacy')
   }
 

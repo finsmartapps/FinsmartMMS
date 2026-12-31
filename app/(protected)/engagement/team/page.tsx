@@ -25,7 +25,7 @@ export default function TeamActivityPage() {
   const [busy, setBusy] = useState(false)
   const latest = useRef('')
   const { from, to } = rangeOf(period, day), key = `${from}:${to}`, today = todayIST()
-  const isManager = !!ctx?.me.isManager
+  const allowed = !!ctx?.me.canSeeActivity
 
   const load = useCallback(async () => {
     const wanted = `${from}:${to}`
@@ -44,11 +44,11 @@ export default function TeamActivityPage() {
     setBusy(false); setError(failed || t.error?.message || '')
     setData({ key: wanted, log, touches: (t.data ?? []) as unknown as TouchRow[] }); setShown(SHOWN)
   }, [from, to])
-  useEffect(() => { if (isManager) void load() }, [load, isManager])
+  useEffect(() => { if (allowed) void load() }, [load, allowed])
 
   if (ctxError) return <Page title="Team activity"><ErrorNote>{ctxError}</ErrorNote></Page>
   if (!ctx) return <Loading />
-  if (!isManager) return <Page title="Team activity"><Card><Empty>Only managers can see this page.</Empty></Card></Page>
+  if (!allowed) return <Page title="Team activity"><Card><Empty>You do not have access to this page. A manager can turn it on in Users & Access.</Empty></Card></Page>
 
   const ready = data?.key === key ? data : null
   const stats = ready ? summarise(ctx.people, ready.log, ready.touches) : []
@@ -60,7 +60,7 @@ export default function TeamActivityPage() {
   const th = 'px-2.5 py-2.5 text-right font-semibold align-bottom leading-tight'
 
   return (
-    <Page wide title="Team activity" sub="What each person did in ABM Engagement. Only managers see this page."
+    <Page wide title="Team activity" sub="What each person did in ABM Engagement. Visible to managers and to people they allow in Users & Access."
       actions={<button className={secondary} onClick={() => void load()} disabled={busy}><RefreshCw size={14} className={busy ? 'animate-spin' : ''} />Refresh</button>}>
       <ErrorNote>{error}</ErrorNote>
       <div className="mb-4 flex flex-wrap items-center gap-3">

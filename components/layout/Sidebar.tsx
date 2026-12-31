@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { canManageMissions } from '@/lib/advocacy-access'
 import { track } from '@/lib/activity-app'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
@@ -39,6 +38,9 @@ interface Props {
   hasAccountPursuit: boolean
   hasEngagement: boolean
   hasPms?: boolean
+  canManageMissions?: boolean
+  canReviewPosts?: boolean
+  canSeeEngagementActivity?: boolean
   allowedSalesModules: string[]
 }
 
@@ -111,7 +113,7 @@ const engagementGroups: NavGroup[] = [
   },
 ]
 
-// The team activity page reads the activity log, which only managers and admins may see.
+// The team activity page reads the activity log, which needs the "See team activity" permission.
 const engagementManagerGroups: NavGroup[] = [{ label: null, links: [...engagementGroups[0].links, { href: '/engagement/team', label: 'Team activity', icon: Activity }] }]
 
 // ── Admin nav ─────────────────────────────────────────────────────────────────
@@ -121,16 +123,6 @@ const adminGroups: NavGroup[] = [
     label: null,
     links: [
       { href: '/admin/users', label: 'Users & Access', icon: Users },
-      { href: '/admin/automations', label: 'Automations', icon: Activity },
-    ],
-  },
-]
-
-const managerAdminGroups: NavGroup[] = [
-  {
-    label: null,
-    links: [
-      { href: '/settings', label: 'Users & Access', icon: Users },
       { href: '/admin/automations', label: 'Automations', icon: Activity },
     ],
   },
@@ -252,22 +244,25 @@ interface NavContentProps {
   hasPms?: boolean
   isManager: boolean
   isAdmin: boolean
-  salesRole: Props['salesRole']
+  canManageMissions?: boolean
+  canReviewPosts?: boolean
+  canSeeEngagementActivity?: boolean
   salesGroups: NavGroup[]
   pathname: string
   onNav?: () => void
 }
 
-function getMsSocialGroups(isManagerOrAdmin: boolean): NavGroup[] {
-  const links: NavLink[] = isManagerOrAdmin
-    ? [
-        { href: '/ms-social/review',    label: 'Review Posts', icon: LayoutList },
-        { href: '/ms-social/analytics', label: 'Analytics',    icon: BarChart2  },
-      ]
-    : [
-        { href: '/ms-social',       label: 'My Posts', icon: Share2    },
-        { href: '/ms-social/stats', label: 'My Stats', icon: BarChart2 },
-      ]
+function getMsSocialGroups(isManagerOrAdmin: boolean, canReview: boolean): NavGroup[] {
+  const links: NavLink[] = []
+  // People who are not managers but may approve posts also write their own, so they see both parts.
+  if (!isManagerOrAdmin) links.push(
+    { href: '/ms-social',       label: 'My Posts', icon: Share2    },
+    { href: '/ms-social/stats', label: 'My Stats', icon: BarChart2 },
+  )
+  if (canReview) links.push(
+    { href: '/ms-social/review',    label: 'Review Posts', icon: LayoutList },
+    { href: '/ms-social/analytics', label: 'Analytics',    icon: BarChart2  },
+  )
   return [{ label: null, links }]
 }
 
@@ -284,7 +279,7 @@ function getAdvocacyGroups(isAdmin: boolean): NavGroup[] {
 
 function NavContent({
   hasSales, hasMarketing, hasAiVisibility, hasWarehouse, hasAdvocacy, hasMsSocial, hasAccountPursuit, hasEngagement, hasPms,
-  isManager, isAdmin, salesRole, salesGroups, pathname, onNav,
+  isManager, isAdmin, canManageMissions, canReviewPosts, canSeeEngagementActivity, salesGroups, pathname, onNav,
 }: NavContentProps) {
   return (
     <div className="space-y-1">
@@ -328,7 +323,7 @@ function NavContent({
         <ModuleSection
           label="Advocacy"
           color="bg-[#5856D6]"
-          groups={getAdvocacyGroups(canManageMissions({ role: salesRole, has_marketing: hasMarketing }))}
+          groups={getAdvocacyGroups(!!canManageMissions)}
           pathname={pathname}
           onNav={onNav}
         />
@@ -337,7 +332,7 @@ function NavContent({
         <ModuleSection
           label="MS Social"
           color="bg-pink-500"
-          groups={getMsSocialGroups(isManager || isAdmin)}
+          groups={getMsSocialGroups(isManager || isAdmin, !!canReviewPosts)}
           pathname={pathname}
           onNav={onNav}
         />
@@ -355,7 +350,7 @@ function NavContent({
         <ModuleSection
           label="ABM Engagement"
           color="bg-violet-500"
-          groups={isManager || isAdmin ? engagementManagerGroups : engagementGroups}
+          groups={canSeeEngagementActivity ? engagementManagerGroups : engagementGroups}
           pathname={pathname}
           onNav={onNav}
         />
@@ -371,7 +366,7 @@ function NavContent({
         <ModuleSection
           label="Admin"
           color="bg-[#6E6E73]"
-          groups={isAdmin ? adminGroups : managerAdminGroups}
+          groups={adminGroups}
           pathname={pathname}
           onNav={onNav}
         />
@@ -438,6 +433,9 @@ export function Sidebar({
   hasAccountPursuit,
   hasEngagement,
   hasPms,
+  canManageMissions,
+  canReviewPosts,
+  canSeeEngagementActivity,
   allowedSalesModules,
 }: Props) {
   const router = useRouter()
@@ -474,7 +472,7 @@ export function Sidebar({
     salesGroups, pathname,
     isManager: salesRole === 'manager',
     isAdmin: salesRole === 'admin',
-    salesRole,
+    canManageMissions, canReviewPosts, canSeeEngagementActivity,
   }
   const footerProps: FooterProps = {
     userName, salesRole, hasMarketing, loggingOut, onLogout: handleLogout,

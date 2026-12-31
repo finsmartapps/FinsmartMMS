@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { can } from '@/lib/permissions'
 import { createClient } from '@/lib/supabase/server'
 
 export async function PATCH(
@@ -11,14 +12,14 @@ export async function PATCH(
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('role, has_ms_social')
+    .select('*')
     .eq('id', user.id)
     .single()
 
   if (!profile?.has_ms_social) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   const { id } = await params
-  const isManagerOrAdmin = profile.role === 'manager' || profile.role === 'admin'
+  const isReviewer = can(profile, 'ms_social.review')
 
   const { data: existing } = await supabase
     .from('ms_social_posts')
@@ -28,7 +29,7 @@ export async function PATCH(
 
   if (!existing) return NextResponse.json({ error: 'Post not found' }, { status: 404 })
 
-  if (!isManagerOrAdmin) {
+  if (!isReviewer) {
     if (existing.created_by !== user.id) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
@@ -53,7 +54,7 @@ export async function PATCH(
   }
 
   // Employee resubmitting a rejected post — reset back to pending
-  if (!isManagerOrAdmin && existing.status === 'rejected') {
+  if (!isReviewer && existing.status === 'rejected') {
     updateData.status = 'pending'
     updateData.reviewer_notes = null
     updateData.reviewed_by = null
@@ -82,14 +83,14 @@ export async function DELETE(
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('role, has_ms_social')
+    .select('*')
     .eq('id', user.id)
     .single()
 
   if (!profile?.has_ms_social) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   const { id } = await params
-  const isManagerOrAdmin = profile.role === 'manager' || profile.role === 'admin'
+  const isReviewer = can(profile, 'ms_social.review')
 
   const { data: existing } = await supabase
     .from('ms_social_posts')
@@ -99,7 +100,7 @@ export async function DELETE(
 
   if (!existing) return NextResponse.json({ error: 'Post not found' }, { status: 404 })
 
-  if (!isManagerOrAdmin) {
+  if (!isReviewer) {
     if (existing.created_by !== user.id) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }

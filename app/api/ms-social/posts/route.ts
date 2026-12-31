@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { can } from '@/lib/permissions'
+import { createAuthAdminClient, createClient } from '@/lib/supabase/server'
 
 export async function GET(_req: NextRequest) {
   const supabase = await createClient()
@@ -8,20 +9,20 @@ export async function GET(_req: NextRequest) {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('role, has_ms_social')
+    .select('*')
     .eq('id', user.id)
     .single()
 
   if (!profile?.has_ms_social) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
-  const isManagerOrAdmin = profile.role === 'manager' || profile.role === 'admin'
+  const isReviewer = can(profile, 'ms_social.review')
 
-  let query = supabase
+  let query = (isReviewer ? createAuthAdminClient() : supabase)   // the server key is needed for author names
     .from('ms_social_posts')
     .select('*, creator:profiles!created_by(name)')
     .order('created_at', { ascending: false })
 
-  if (!isManagerOrAdmin) {
+  if (!isReviewer) {
     query = query.eq('created_by', user.id)
   }
 

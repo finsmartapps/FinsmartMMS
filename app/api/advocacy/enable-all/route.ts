@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { canManageMissions } from '@/lib/advocacy-access'
+import { can } from '@/lib/permissions'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 
 export async function POST() {
@@ -9,11 +9,11 @@ export async function POST() {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('role, has_marketing')
+    .select('*')
     .eq('id', user.id)
     .single()
 
-  if (!canManageMissions(profile)) {
+  if (!can(profile, 'advocacy.manage')) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
