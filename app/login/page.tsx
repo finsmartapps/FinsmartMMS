@@ -50,6 +50,10 @@ export default function LoginPage() {
 
     await track('login')
 
+    // Back to the Claude connection page when the sign-in started there. No other address is accepted.
+    const next = new URLSearchParams(window.location.search).get('next')
+    if (next && /^\/oauth\/consent\?authorization_id=[\w-]+$/.test(next)) { window.location.replace(next); return }
+
     if (profile.has_sales) {
       router.push(profile.role === 'manager' || profile.role === 'admin' ? '/sales/manager' : '/sales/telecaller')
     } else if (profile.has_marketing) {

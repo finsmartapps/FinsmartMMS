@@ -451,7 +451,7 @@ export function Sidebar({
     setLoggingOut(true)
     const supabase = createClient()
     await track('logout')
-    await supabase.auth.signOut()
+    await supabase.auth.signOut({ scope: 'local' })   // this browser only, so a connected Claude stays connected
     router.push('/login')
     router.refresh()
   }

@@ -166,7 +166,7 @@ function Sidebar() {
           </Link>
         )}
         <button
-          onClick={async () => { await track('logout'); await createClient().auth.signOut(); window.location.href = '/login' }}
+          onClick={async () => { await track('logout'); await createClient().auth.signOut({ scope: 'local' }); window.location.href = '/login' }}
           className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white"
         >
           <LogOut size={14} /> Log out
