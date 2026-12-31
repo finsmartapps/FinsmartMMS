@@ -107,6 +107,9 @@ const engagementGroups: NavGroup[] = [
   },
 ]
 
+// The team activity page reads the activity log, which only managers and admins may see.
+const engagementManagerGroups: NavGroup[] = [{ label: null, links: [...engagementGroups[0].links, { href: '/engagement/team', label: 'Team activity', icon: Activity }] }]
+
 // ── Admin nav ─────────────────────────────────────────────────────────────────
 
 const adminGroups: NavGroup[] = [
@@ -337,7 +340,7 @@ function NavContent({
         <ModuleSection
           label="ABM Engagement"
           color="bg-violet-500"
-          groups={engagementGroups}
+          groups={isManager || isAdmin ? engagementManagerGroups : engagementGroups}
           pathname={pathname}
           onNav={onNav}
         />
