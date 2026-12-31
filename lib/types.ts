@@ -1,4 +1,4 @@
-export type Role = 'manager' | 'telecaller'
+export type Role = 'manager' | 'employee'
 
 export interface Profile {
   id: string

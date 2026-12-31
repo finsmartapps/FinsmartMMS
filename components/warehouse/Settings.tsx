@@ -103,7 +103,7 @@ export default function WarehouseSettings() {
     supabase
       .from('profiles')
       .select('id, name, email, is_active')
-      .eq('role', 'warehouse_user')
+      .contains('permissions', ['warehouse.queue_only'])
       .order('name')
       .then(({ data }) => {
         setWarehouseUsers(data ?? [])
@@ -134,7 +134,7 @@ export default function WarehouseSettings() {
               <span className="text-xs">Loading…</span>
             </div>
           ) : warehouseUsers.length === 0 ? (
-            <p className="text-xs text-slate-400 py-2">No warehouse users found. Add one via Admin → Users & Access.</p>
+            <p className="text-xs text-slate-400 py-2">No warehouse partners yet. In Users & Access, give the person Warehouse and tick “Shipment queue only”.</p>
           ) : (
             warehouseUsers.map(user => (
               <div key={user.id}>

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { isBoss } from '@/lib/permissions'
 import { track } from '@/lib/activity-app'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
@@ -18,7 +19,6 @@ interface NavLink {
   href: string
   label: string
   icon: React.ElementType
-  module?: string
 }
 
 interface NavGroup {
@@ -28,7 +28,7 @@ interface NavGroup {
 
 interface Props {
   userName: string
-  salesRole: 'admin' | 'manager' | 'telecaller' | 'warehouse_user' | 'employee' | null
+  salesRole: string | null
   hasSales: boolean
   hasMarketing: boolean
   hasAiVisibility?: boolean   // AI Visibility without the rest of Marketing
@@ -41,7 +41,7 @@ interface Props {
   canManageMissions?: boolean
   canReviewPosts?: boolean
   canSeeEngagementActivity?: boolean
-  allowedSalesModules: string[]
+  warehouseQueueOnly?: boolean
 }
 
 // ── Sales nav ────────────────────────────────────────────────────────────────
@@ -50,17 +50,17 @@ const managerGroups: NavGroup[] = [
   {
     label: null,
     links: [
-      { href: '/sales/manager',           label: 'Dashboard', icon: LayoutDashboard, module: 'dashboard' },
-      { href: '/sales/manager/meetings',  label: 'Meetings',  icon: CalendarCheck,   module: 'meetings'  },
+      { href: '/sales/manager',           label: 'Dashboard', icon: LayoutDashboard },
+      { href: '/sales/manager/meetings',  label: 'Meetings',  icon: CalendarCheck   },
     ],
   },
 ]
 
-const telecallerGroups: NavGroup[] = [
+const employeeSalesGroups: NavGroup[] = [
   {
     label: null,
     links: [
-      { href: '/sales/telecaller/meetings',  label: 'Meetings',  icon: CalendarCheck,module: 'meetings'  },
+      { href: '/sales/telecaller/meetings',  label: 'Meetings',  icon: CalendarCheck },
     ],
   },
 ]
@@ -130,6 +130,8 @@ const adminGroups: NavGroup[] = [
 
 // ── Warehouse nav ─────────────────────────────────────────────────────────────
 
+const warehouseQueueGroups: NavGroup[] = [{ label: null, links: [{ href: '/warehouse/queue', label: 'Shipment queue', icon: Truck }] }]
+
 const warehouseGroups: NavGroup[] = [
   {
     label: null,
@@ -143,13 +145,6 @@ const warehouseGroups: NavGroup[] = [
     ],
   },
 ]
-
-function filterByModules(groups: NavGroup[], allowedModules: string[]): NavGroup[] {
-  if (!allowedModules.length) return groups
-  return groups
-    .map(g => ({ ...g, links: g.links.filter(l => !l.module || allowedModules.includes(l.module)) }))
-    .filter(g => g.links.length > 0)
-}
 
 // ── Module section ────────────────────────────────────────────────────────────
 
@@ -243,7 +238,7 @@ interface NavContentProps {
   hasEngagement: boolean
   hasPms?: boolean
   isManager: boolean
-  isAdmin: boolean
+  warehouseQueueOnly?: boolean
   canManageMissions?: boolean
   canReviewPosts?: boolean
   canSeeEngagementActivity?: boolean
@@ -279,7 +274,7 @@ function getAdvocacyGroups(isAdmin: boolean): NavGroup[] {
 
 function NavContent({
   hasSales, hasMarketing, hasAiVisibility, hasWarehouse, hasAdvocacy, hasMsSocial, hasAccountPursuit, hasEngagement, hasPms,
-  isManager, isAdmin, canManageMissions, canReviewPosts, canSeeEngagementActivity, salesGroups, pathname, onNav,
+  isManager, warehouseQueueOnly, canManageMissions, canReviewPosts, canSeeEngagementActivity, salesGroups, pathname, onNav,
 }: NavContentProps) {
   return (
     <div className="space-y-1">
@@ -314,7 +309,7 @@ function NavContent({
         <ModuleSection
           label="Warehouse"
           color="bg-[#F97316]"
-          groups={warehouseGroups}
+          groups={warehouseQueueOnly ? warehouseQueueGroups : warehouseGroups}
           pathname={pathname}
           onNav={onNav}
         />
@@ -332,7 +327,7 @@ function NavContent({
         <ModuleSection
           label="MS Social"
           color="bg-pink-500"
-          groups={getMsSocialGroups(isManager || isAdmin, !!canReviewPosts)}
+          groups={getMsSocialGroups(isManager, !!canReviewPosts)}
           pathname={pathname}
           onNav={onNav}
         />
@@ -341,7 +336,7 @@ function NavContent({
         <ModuleSection
           label="Account Pursuit"
           color="bg-teal-500"
-          groups={getAccountPursuitGroups(isManager || isAdmin)}
+          groups={getAccountPursuitGroups(isManager)}
           pathname={pathname}
           onNav={onNav}
         />
@@ -362,7 +357,7 @@ function NavContent({
           <ArrowUpRight size={12} />
         </a>
       )}
-      {(isAdmin || isManager) && (
+      {isManager && (
         <ModuleSection
           label="Admin"
           color="bg-[#6E6E73]"
@@ -378,16 +373,13 @@ function NavContent({
 // ── Footer (must be outside Sidebar to avoid remounting on re-renders) ────────
 
 const ROLE_LABELS: Record<string, string> = {
-  admin: 'Admin',
   manager: 'Manager',
-  telecaller: 'Telecaller',
-  warehouse_user: 'Warehouse User',
   employee: 'Employee',
 }
 
 interface FooterProps {
   userName: string
-  salesRole: 'admin' | 'manager' | 'telecaller' | 'warehouse_user' | 'employee' | null
+  salesRole: string | null
   hasMarketing: boolean
   loggingOut: boolean
   onLogout: () => void
@@ -436,21 +428,18 @@ export function Sidebar({
   canManageMissions,
   canReviewPosts,
   canSeeEngagementActivity,
-  allowedSalesModules,
+  warehouseQueueOnly,
 }: Props) {
   const router = useRouter()
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
 
-  const salesGroups = salesRole === 'manager'
-    ? filterByModules(managerGroups, allowedSalesModules)
-    : salesRole === 'telecaller'
-      ? telecallerGroups
-      : []
+  const isManager = isBoss(salesRole)
+  const salesGroups = isManager ? managerGroups : employeeSalesGroups
 
-  const homeHref = hasSales && (salesRole === 'manager' || salesRole === 'telecaller')
-    ? (salesRole === 'manager' ? '/sales/manager' : '/sales/telecaller')
+  const homeHref = hasSales
+    ? (isManager ? '/sales/manager' : '/sales/telecaller')
     : hasMarketing ? '/marketing'
     : hasAdvocacy ? '/advocacy'
     : hasAccountPursuit ? '/account-pursuit'
@@ -470,8 +459,7 @@ export function Sidebar({
   const navProps: NavContentProps = {
     hasSales, hasMarketing, hasAiVisibility, hasWarehouse, hasAdvocacy, hasMsSocial, hasAccountPursuit, hasEngagement, hasPms,
     salesGroups, pathname,
-    isManager: salesRole === 'manager',
-    isAdmin: salesRole === 'admin',
+    isManager, warehouseQueueOnly,
     canManageMissions, canReviewPosts, canSeeEngagementActivity,
   }
   const footerProps: FooterProps = {

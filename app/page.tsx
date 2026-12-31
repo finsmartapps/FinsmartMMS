@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { hasAiVisibility } from '@/lib/ai-visibility/access'
+import { isBoss } from '@/lib/permissions'
 import { createClient } from '@/lib/supabase/server'
 
 export default async function RootPage() {
@@ -17,7 +18,7 @@ export default async function RootPage() {
   if (!profile) redirect('/login')
 
   if (profile.has_sales) {
-    if (profile.role === 'manager') redirect('/sales/manager')
+    if (isBoss(profile.role)) redirect('/sales/manager')
     else redirect('/sales/telecaller')
   }
   if (profile.has_marketing) redirect('/marketing')

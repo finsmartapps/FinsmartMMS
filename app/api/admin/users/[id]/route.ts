@@ -1,27 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PERMISSIONS } from '@/lib/permissions'
+import { managerAccess, PERMISSIONS, ROLES } from '@/lib/permissions'
 import { createClient, createAdminClient, createAuthAdminClient } from '@/lib/supabase/server'
 
 async function requireAdmin() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { user: null, db: null, authAdmin: null, isAdmin: false }
+  if (!user) return { user: null, db: null, authAdmin: null }
   const { data: profile } = await supabase
     .from('profiles')
     .select('role')
     .eq('id', user.id)
     .single()
-  if (profile?.role !== 'admin' && profile?.role !== 'manager') return { user: null, db: null, authAdmin: null, isAdmin: false }
+  if (profile?.role !== 'admin' && profile?.role !== 'manager') return { user: null, db: null, authAdmin: null }
   const db = await createAdminClient()
   const authAdmin = createAuthAdminClient()
-  return { user, db, authAdmin, isAdmin: profile.role === 'admin' }
+  return { user, db, authAdmin }
 }
 
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { user, db, isAdmin } = await requireAdmin()
+  const { user, db } = await requireAdmin()
   if (!user || !db) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   const { id } = await params
@@ -30,15 +30,9 @@ export async function PATCH(
   const body = await req.json()
   const updates: Record<string, unknown> = {}
 
-  const VALID_ROLES = ['admin', 'manager', 'telecaller', 'warehouse_user', 'employee']
-
   if ('role' in body) {
-    if (!VALID_ROLES.includes(body.role)) {
+    if (!ROLES.includes(body.role)) {
       return NextResponse.json({ error: 'Invalid role.' }, { status: 400 })
-    }
-    if (body.role === 'admin' && !isAdmin) {
-      const { data: target } = await db.from('profiles').select('role').eq('id', id).maybeSingle()
-      if (target?.role !== 'admin') return NextResponse.json({ error: 'Only an admin can make someone an admin.' }, { status: 403 })
     }
     updates.role = body.role
   }
@@ -50,6 +44,15 @@ export async function PATCH(
   }
 
   if (Array.isArray(body.permissions)) updates.permissions = PERMISSIONS.map(p => p.key).filter(k => body.permissions.includes(k))
+
+  // Nobody can lock themselves out by accident
+  if (id === user.id && (updates.is_active === false || ('role' in updates && updates.role !== 'manager'))) {
+    return NextResponse.json({ error: 'You cannot remove your own manager access. Ask the other manager to do it.' }, { status: 400 })
+  }
+
+  // Managers always have everything
+  const { data: target } = await db.from('profiles').select('role').eq('id', id).maybeSingle()
+  if ((updates.role ?? target?.role) === 'manager') Object.assign(updates, managerAccess())
 
   if (Object.keys(updates).length === 0) {
     return NextResponse.json({ error: 'No valid fields to update.' }, { status: 400 })

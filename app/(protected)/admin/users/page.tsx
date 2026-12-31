@@ -1,11 +1,11 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { can, cleanPermissions, isBoss, PERMISSIONS } from '@/lib/permissions'
-import { Plus, Loader2, Pencil, Trash2, Shield, ShieldCheck, ShieldAlert, Star, Info, AlertTriangle } from 'lucide-react'
+import { cleanPermissions, hasSwitch, managerAccess, PERMISSIONS } from '@/lib/permissions'
+import { Plus, Loader2, Pencil, Trash2, ShieldCheck, Star, Info, AlertTriangle } from 'lucide-react'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
-type Role = 'admin' | 'manager' | 'telecaller' | 'warehouse_user' | 'employee'
+type Role = 'manager' | 'employee'
 
 interface UserRow {
   id: string; name: string; email: string; role: Role | null; is_active: boolean
@@ -41,21 +41,17 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: 'pms', label: 'Projects' },
 ]
 
-const ROLES: { value: Role; label: string; icon: React.ElementType; badge: string }[] = [
-  { value: 'admin',           label: 'Admin',           icon: ShieldAlert,    badge: 'bg-violet-50 text-violet-700 ring-violet-200' },
-  { value: 'manager',         label: 'Manager',         icon: ShieldCheck,    badge: 'bg-blue-50 text-blue-700 ring-blue-200'       },
-  { value: 'telecaller',      label: 'Telecaller',      icon: Shield,         badge: 'bg-green-50 text-green-700 ring-green-200'    },
-  { value: 'warehouse_user',   label: 'Warehouse User',   icon: Star,           badge: 'bg-sky-50 text-sky-700 ring-sky-200'         },
-  { value: 'employee',         label: 'Employee',         icon: Star,           badge: 'bg-purple-50 text-purple-700 ring-purple-200'  },
+const ROLES: { value: Role; label: string; note: string; icon: React.ElementType; badge: string }[] = [
+  { value: 'manager',  label: 'Manager',  note: 'Full access to everything', icon: ShieldCheck, badge: 'bg-blue-50 text-blue-700 ring-blue-200' },
+  { value: 'employee', label: 'Employee', note: 'Only what you tick below',  icon: Star,        badge: 'bg-purple-50 text-purple-700 ring-purple-200' },
 ]
 
-const BLANK_FORM = {
-  name: '', email: '', password: '',
-  role: 'telecaller' as Role,
+const NO_ACCESS = {
   has_sales: false, has_marketing: false,
   has_warehouse: false, has_advocacy: false, has_ms_social: false, has_account_pursuit: false, has_engagement: false, has_pms: false, has_ai_visibility: false,
   permissions: [] as string[],
 }
+const BLANK_FORM = { name: '', email: '', password: '', role: 'employee' as Role, ...NO_ACCESS }
 
 const inputCls = 'w-full border border-[#E5E5EA] rounded-xl px-3 py-2.5 text-sm text-[#1D1D1F] focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-400/10 transition bg-[#FAFAFA] placeholder-[#AEAEB2]'
 
@@ -102,22 +98,22 @@ function ModuleCheckbox({ label, dot, checked, onChange, disabled }: { label: st
 
 /** Module switches, with the permissions that belong to a module shown under it once the module is on. */
 function AccessList({ value, onToggle, onPermissions }: {
-  value: Record<ModuleKey, boolean> & { role: Role; permissions?: string[] }
+  value: Record<ModuleKey, boolean> & { role: Role; permissions: string[] }
   onToggle: (key: ModuleKey) => void
   onPermissions: (list: string[]) => void
 }) {
-  const list = value.permissions, boss = isBoss(value.role)
+  const list = value.permissions
+  if (value.role === 'manager') return <p className="text-[13px] text-[#1D1D1F] bg-blue-50 border border-blue-100 px-3 py-2.5 rounded-xl">Managers can open every module and do everything in it, including Users & Access.</p>
   return (
     <div className="space-y-2">
       {MODULES.map(m => (
         <div key={m.key}>
-          <ModuleCheckbox label={m.label} dot={m.dot} checked={value[m.key]}
-            disabled={value.role === 'warehouse_user' && m.key !== 'has_warehouse'} onChange={() => onToggle(m.key)} />
-          {list && value[m.key] && PERMISSIONS.filter(p => p.module === m.key).map(p => (
-            <label key={p.key} className={`ml-7 mt-1.5 flex items-center gap-2.5 text-[13px] ${boss ? 'text-[#6E6E73]' : 'text-[#1D1D1F] cursor-pointer'}`}>
-              <input type="checkbox" className="w-4 h-4 accent-violet-600" checked={boss || list.includes(p.key)} disabled={boss}
+          <ModuleCheckbox label={m.label} dot={m.dot} checked={value[m.key]} onChange={() => onToggle(m.key)} />
+          {value[m.key] && PERMISSIONS.filter(p => p.module === m.key).map(p => (
+            <label key={p.key} className="ml-7 mt-1.5 flex items-center gap-2.5 text-[13px] text-[#1D1D1F] cursor-pointer">
+              <input type="checkbox" className="w-4 h-4 accent-violet-600" checked={list.includes(p.key)}
                 onChange={() => onPermissions(list.includes(p.key) ? list.filter(k => k !== p.key) : [...list, p.key])} />
-              {p.label}{boss && <span className="text-[12px]">(always on for this role)</span>}
+              {p.label}
             </label>
           ))}
         </div>
@@ -129,38 +125,10 @@ function AccessList({ value, onToggle, onPermissions }: {
 type ModuleState = { has_sales: boolean; has_marketing: boolean; has_warehouse: boolean; has_advocacy: boolean; has_ms_social: boolean; has_account_pursuit: boolean; has_engagement: boolean; has_pms: boolean; has_ai_visibility: boolean }
 
 function getHints(role: Role, m: ModuleState): { type: 'info' | 'warning'; text: string }[] {
+  if (role === 'manager') return []
   const hints: { type: 'info' | 'warning'; text: string }[] = []
-  const noModules = !m.has_sales && !m.has_marketing && !m.has_warehouse && !m.has_advocacy && !m.has_ms_social && !m.has_account_pursuit && !m.has_engagement && !m.has_pms && !m.has_ai_visibility
-
-  if (role === 'warehouse_user') {
-    hints.push({ type: 'info', text: 'Warehouse Users get a simplified shipment queue view with no sidebar — designed for external partners like GTL Delivers.' })
-    if (!m.has_warehouse)
-      hints.push({ type: 'warning', text: 'Enable the Warehouse module so this user can log in.' })
-    if (m.has_sales || m.has_marketing || m.has_advocacy)
-      hints.push({ type: 'warning', text: 'Modules other than Warehouse won\'t be visible to this user — only the shipment queue is accessible for this role.' })
-  }
-
-  if (role === 'employee') {
-    if (noModules)
-      hints.push({ type: 'warning', text: 'No modules selected — this user will have no landing page after login.' })
-    if (m.has_sales)
-      hints.push({ type: 'info', text: 'Employees with Sales access land on the telecaller view, not the manager dashboard.' })
-    if (m.has_warehouse)
-      hints.push({ type: 'warning', text: 'Employees with Warehouse access see the full admin UI (inventory, events, shipments). For external partners who only need a shipment queue, use Warehouse User role instead.' })
-  }
-
-  if (role === 'telecaller') {
-    if (!m.has_sales)
-      hints.push({ type: 'warning', text: 'Telecaller without Sales module — this user will have no landing page after login.' })
-  }
-
-  if (role === 'manager' || role === 'admin') {
-    if (m.has_sales)
-      hints.push({ type: 'info', text: 'Manager / Admin with Sales access lands on the manager dashboard with full team controls.' })
-    if (noModules)
-      hints.push({ type: 'warning', text: 'No modules selected — this user will have no landing page after login.' })
-  }
-
+  if (!MODULES.some(x => m[x.key])) hints.push({ type: 'warning', text: 'Tick at least one module, otherwise this person cannot sign in.' })
+  if (m.has_sales) hints.push({ type: 'info', text: 'In Sales, employees see their own meetings. The team dashboard is for managers.' })
   return hints
 }
 
@@ -188,7 +156,6 @@ function FormHints({ role, modules }: { role: Role; modules: ModuleState }) {
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function AdminUsersPage() {
   const [users, setUsers]                 = useState<UserRow[]>([])
-  const [amAdmin, setAmAdmin]             = useState(false)   // only an admin can make someone an admin
   const [loading, setLoading]             = useState(true)
   const [toast, setToast]                 = useState<{ msg: string; type: 'success' | 'error' } | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
@@ -203,7 +170,7 @@ export default function AdminUsersPage() {
 
   // Edit modal
   const [editUser, setEditUser]       = useState<UserRow | null>(null)
-  const [editForm, setEditForm]       = useState<{ role: Role; has_sales: boolean; has_marketing: boolean; has_warehouse: boolean; has_advocacy: boolean; has_ms_social: boolean; has_account_pursuit: boolean; has_engagement: boolean; has_pms: boolean; has_ai_visibility: boolean; permissions?: string[] }>({ role: 'telecaller', has_sales: false, has_marketing: false, has_warehouse: false, has_advocacy: false, has_ms_social: false, has_account_pursuit: false, has_engagement: false, has_pms: false, has_ai_visibility: false })
+  const [editForm, setEditForm]       = useState<{ role: Role; has_sales: boolean; has_marketing: boolean; has_warehouse: boolean; has_advocacy: boolean; has_ms_social: boolean; has_account_pursuit: boolean; has_engagement: boolean; has_pms: boolean; has_ai_visibility: boolean; permissions: string[] }>({ role: 'employee', ...NO_ACCESS })
   const [editError, setEditError]     = useState('')
   const [savingEdit, setSavingEdit]   = useState(false)
 
@@ -214,7 +181,7 @@ export default function AdminUsersPage() {
   const fetchUsers = useCallback(async () => {
     setLoading(true)
     const res = await fetch('/api/admin/users')
-    if (res.ok) { const d = await res.json(); setUsers(d.users ?? []); setAmAdmin(!!d.isAdmin) }
+    if (res.ok) { const d = await res.json(); setUsers(d.users ?? []) }
     else showToast('Failed to load users.', 'error')
     setLoading(false)
   }, [])
@@ -239,7 +206,7 @@ export default function AdminUsersPage() {
 
   function openEdit(u: UserRow) {
     setEditUser(u)
-    setEditForm({ role: u.role ?? 'telecaller', has_sales: u.has_sales, has_marketing: u.has_marketing, has_warehouse: u.has_warehouse, has_advocacy: u.has_advocacy, has_ms_social: u.has_ms_social, has_account_pursuit: u.has_account_pursuit, has_engagement: u.has_engagement, has_pms: u.has_pms, has_ai_visibility: u.has_ai_visibility, permissions: u.permissions })
+    setEditForm({ role: u.role ?? 'employee', has_sales: u.has_sales, has_marketing: u.has_marketing, has_warehouse: u.has_warehouse, has_advocacy: u.has_advocacy, has_ms_social: u.has_ms_social, has_account_pursuit: u.has_account_pursuit, has_engagement: u.has_engagement, has_pms: u.has_pms, has_ai_visibility: u.has_ai_visibility, permissions: u.permissions ?? [] })
     setEditError('')
   }
 
@@ -259,7 +226,7 @@ export default function AdminUsersPage() {
     if (!editUser) return
     setEditError('')
     setSavingEdit(true)
-    const next = { ...editForm, permissions: editForm.permissions && cleanPermissions(editForm.permissions, editForm) }
+    const next = editForm.role === 'manager' ? { ...editForm, ...managerAccess() } : { ...editForm, permissions: cleanPermissions(editForm.permissions, editForm) }
     const res = await fetch(`/api/admin/users/${editUser.id}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(next),
@@ -386,15 +353,15 @@ export default function AdminUsersPage() {
                     {/* Modules */}
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        {MODULES.filter(m => u[m.key]).map(m => (
+                        {u.role === 'manager' ? <span className="text-[12px] text-[#1D1D1F]">Everything</span> : MODULES.filter(m => u[m.key]).map(m => (
                           <span key={m.key} className="flex items-center gap-1 text-[11px] font-medium text-[#6E6E73] bg-[#F5F5F7] px-2 py-0.5 rounded-full">
                             <span className={`w-1.5 h-1.5 rounded-full ${m.dot}`} />{m.label}
                           </span>
                         ))}
-                        {u.permissions && !isBoss(u.role) && PERMISSIONS.filter(p => can(u, p.key)).map(p => (
+                        {PERMISSIONS.filter(p => hasSwitch(u, p.key)).map(p => (
                           <span key={p.key} className="text-[11px] font-medium text-violet-800 bg-violet-50 px-2 py-0.5 rounded-full">{p.short}</span>
                         ))}
-                        {!MODULES.some(m => u[m.key]) && <span className="text-[11px] text-[#AEAEB2]">—</span>}
+                        {u.role !== 'manager' && !MODULES.some(m => u[m.key]) && <span className="text-[11px] text-[#AEAEB2]">—</span>}
                       </div>
                     </td>
                     {/* Status */}
@@ -457,23 +424,23 @@ export default function AdminUsersPage() {
               <div className="px-6 py-5 space-y-4 max-h-[70vh] overflow-y-auto">
                 <div>
                   <label className="block text-[11px] font-semibold text-[#6E6E73] uppercase tracking-wider mb-1.5">Full Name</label>
-                  <input className={inputCls} placeholder="Jane Smith" value={form.name}
+                  <input className={inputCls} placeholder="Jane Smith" autoComplete="off" value={form.name}
                     onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-[#6E6E73] uppercase tracking-wider mb-1.5">Email Address</label>
-                  <input className={inputCls} type="email" placeholder="jane@company.com" value={form.email}
+                  <input className={inputCls} type="email" name="new-user-email" autoComplete="off" placeholder="jane@company.com" value={form.email}
                     onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-[#6E6E73] uppercase tracking-wider mb-1.5">Temporary Password</label>
-                  <input className={inputCls} type="password" placeholder="Min. 6 characters" value={form.password}
+                  <input className={inputCls} type="password" name="new-user-password" autoComplete="new-password" placeholder="Min. 6 characters" value={form.password}
                     onChange={e => setForm(f => ({ ...f, password: e.target.value }))} />
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-[#6E6E73] uppercase tracking-wider mb-2">Role</label>
                   <div className="grid grid-cols-2 gap-2">
-                    {ROLES.filter(r => r.value !== 'admin' || amAdmin).map(r => {
+                    {ROLES.map(r => {
                       const Icon = r.icon
                       return (
                         <label key={r.value} className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition select-none ${
@@ -483,10 +450,9 @@ export default function AdminUsersPage() {
                             onChange={() => setForm(f => ({
                               ...f,
                               role: r.value,
-                              ...(r.value === 'warehouse_user' ? { has_sales: false, has_marketing: false, has_warehouse: true, has_advocacy: false, has_ms_social: false, has_account_pursuit: false, has_engagement: false, has_pms: false, has_ai_visibility: false } : {}),
                             }))} />
                           <Icon size={13} />
-                          <span className="text-[12px] font-medium">{r.label}</span>
+                          <span className="text-[12px] font-medium">{r.label}<span className="block text-[11px] font-normal text-[#6E6E73]">{r.note}</span></span>
                         </label>
                       )
                     })}
@@ -494,7 +460,7 @@ export default function AdminUsersPage() {
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-[#6E6E73] uppercase tracking-wider mb-2">Module Access</label>
-                  <AccessList value={{ ...form, permissions: users.some(u => u.permissions) ? form.permissions : undefined }}
+                  <AccessList value={form}
                     onToggle={key => setForm(f => ({ ...f, [key]: !f[key] }))} onPermissions={permissions => setForm(f => ({ ...f, permissions }))} />
                 </div>
                 <FormHints role={form.role} modules={form} />
@@ -530,7 +496,7 @@ export default function AdminUsersPage() {
                 <div>
                   <label className="block text-[11px] font-semibold text-[#6E6E73] uppercase tracking-wider mb-2">Role</label>
                   <div className="grid grid-cols-2 gap-2">
-                    {ROLES.filter(r => r.value !== 'admin' || amAdmin).map(r => {
+                    {ROLES.map(r => {
                       const Icon = r.icon
                       return (
                         <label key={r.value} className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition select-none ${
@@ -540,10 +506,11 @@ export default function AdminUsersPage() {
                             onChange={() => setEditForm(f => ({
                               ...f,
                               role: r.value,
-                              ...(r.value === 'warehouse_user' ? { has_sales: false, has_marketing: false, has_warehouse: true, has_advocacy: false, has_ms_social: false, has_account_pursuit: false, has_engagement: false, has_pms: false, has_ai_visibility: false } : {}),
+                              // a manager who becomes an employee starts with nothing ticked, so access is a choice and not a leftover
+                              ...(r.value === 'employee' && editUser.role === 'manager' ? { ...NO_ACCESS } : {}),
                             }))} />
                           <Icon size={13} />
-                          <span className="text-[12px] font-medium">{r.label}</span>
+                          <span className="text-[12px] font-medium">{r.label}<span className="block text-[11px] font-normal text-[#6E6E73]">{r.note}</span></span>
                         </label>
                       )
                     })}
