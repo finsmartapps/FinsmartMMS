@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { canManageMissions } from '@/lib/advocacy-access'
 import { track } from '@/lib/activity-app'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
@@ -251,6 +252,7 @@ interface NavContentProps {
   hasPms?: boolean
   isManager: boolean
   isAdmin: boolean
+  salesRole: Props['salesRole']
   salesGroups: NavGroup[]
   pathname: string
   onNav?: () => void
@@ -282,7 +284,7 @@ function getAdvocacyGroups(isAdmin: boolean): NavGroup[] {
 
 function NavContent({
   hasSales, hasMarketing, hasAiVisibility, hasWarehouse, hasAdvocacy, hasMsSocial, hasAccountPursuit, hasEngagement, hasPms,
-  isManager, isAdmin, salesGroups, pathname, onNav,
+  isManager, isAdmin, salesRole, salesGroups, pathname, onNav,
 }: NavContentProps) {
   return (
     <div className="space-y-1">
@@ -326,7 +328,7 @@ function NavContent({
         <ModuleSection
           label="Advocacy"
           color="bg-[#5856D6]"
-          groups={getAdvocacyGroups(isManager || hasMarketing)}
+          groups={getAdvocacyGroups(canManageMissions({ role: salesRole, has_marketing: hasMarketing }))}
           pathname={pathname}
           onNav={onNav}
         />
@@ -472,6 +474,7 @@ export function Sidebar({
     salesGroups, pathname,
     isManager: salesRole === 'manager',
     isAdmin: salesRole === 'admin',
+    salesRole,
   }
   const footerProps: FooterProps = {
     userName, salesRole, hasMarketing, loggingOut, onLogout: handleLogout,
