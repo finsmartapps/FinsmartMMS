@@ -109,7 +109,7 @@ const FOLLOWUP_STRUCTURES = ['one sentence that carries both the request and wha
 const FOLLOWUP_CTAS = [
   'ask whether any day this week or next would suit, and offer to send the invite',
   'ask them to share a time that works, and say you will send the invite',
-  'ask which day is easiest for them in the coming days, and say you will work around it',
+  'ask whether any day next week would work for them, and say you will send the invite',
   'ask whether mornings or afternoons suit them better, and offer to send the invite',
 ]
 const FOLLOWUP_LENGTHS = [30, 38, 45]

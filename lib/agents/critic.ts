@@ -53,6 +53,7 @@ export function timeAskOk(ask: string): boolean {
   if (t.length < 25 || t.length > 220 || (t.match(/\?/g) ?? []).length !== 1) return false
   if (/https?:\/\/|www\.|[–—]|!|\bcalendar\b|\blink\b/i.test(t)) return false
   if (!/\b(time|day|days|week|schedule|mornings?|afternoons?)\b/i.test(t)) return false
+  if (/\b(which|what) day\b|\beasiest\b/i.test(t)) return false     // Chirag prefers "Would any day next week work for you?"
   return !BANNED.some(b => b.re.test(t)) && !UNVERIFIABLE.test(t)
 }
 

@@ -65,7 +65,7 @@ WHAT MAKES IT WORK
 
 WRITE TWO PARTS
 1. "body": one short paragraph, 25 to 55 words. Request the meeting, name the ONE topic, and say in plain words what Finsmart Accounting does to help with it. Name Finsmart. The reader works at a CPA, accounting or advisory firm unless the firm details clearly say otherwise, so say "CPA firms" or "accounting firms", never "company accounting teams". Industries in the FACT are their CLIENTS' industries, not their own. Include the firm's name or "your team". No question about when to meet here.
-2. "cta": one or two short sentences, under 32 words, asking when suits them and offering to send the invite. Exactly one question mark.
+2. "cta": one or two short sentences, under 32 words, asking when suits them and offering to send the invite. Exactly one question mark. Never ask "Which day is easiest for you?" or any other "which day" question: say "Would any day next week work for you?" instead.
 
 RULES
 - Choose the topic from the FACT when it gives you a real one (a service line, an office, software, hiring, a deal). Do not recite the fact, and never use firm size, age, location, awards or association memberships as the topic. If nothing fits, use everyday work for their role, such as month-end close, bookkeeping, tax preparation or busy-season workload.
@@ -162,7 +162,7 @@ const FALLBACK_CTA = [
 ]
 const FALLBACK_TIME_ASK = [
   "Would any day this week or next suit your schedule? Share a time that works for you and I'll send the invite.",
-  "Which day is easiest for you in the coming week? I'll work around your schedule and send the invite.",
+  "Would any day next week work for you? Let me know and I'll send the invite.",
   "Is there a time this week or next that works for you? I'll send the invite once you let me know.",
 ]
 const LINK_LEAD = ['Here is my calendar link:', 'You can choose a time here:', 'My calendar link, if that helps:']
