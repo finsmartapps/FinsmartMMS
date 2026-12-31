@@ -31,6 +31,7 @@ interface Props {
   salesRole: 'admin' | 'manager' | 'telecaller' | 'warehouse_user' | 'employee' | null
   hasSales: boolean
   hasMarketing: boolean
+  hasAiVisibility?: boolean   // AI Visibility without the rest of Marketing
   hasWarehouse: boolean
   hasAdvocacy: boolean
   hasMsSocial: boolean
@@ -76,6 +77,8 @@ const marketingGroups: NavGroup[] = [
     ],
   },
 ]
+
+const aiVisibilityGroups: NavGroup[] = [{ label: null, links: [{ href: '/ai-visibility', label: 'AI Visibility', icon: Radar }] }]
 
 // ── Account Pursuit nav ───────────────────────────────────────────────────────
 
@@ -239,6 +242,7 @@ function ModuleSection({
 interface NavContentProps {
   hasSales: boolean
   hasMarketing: boolean
+  hasAiVisibility?: boolean   // AI Visibility without the rest of Marketing
   hasWarehouse: boolean
   hasAdvocacy: boolean
   hasMsSocial: boolean
@@ -277,7 +281,7 @@ function getAdvocacyGroups(isAdmin: boolean): NavGroup[] {
 }
 
 function NavContent({
-  hasSales, hasMarketing, hasWarehouse, hasAdvocacy, hasMsSocial, hasAccountPursuit, hasEngagement, hasPms,
+  hasSales, hasMarketing, hasAiVisibility, hasWarehouse, hasAdvocacy, hasMsSocial, hasAccountPursuit, hasEngagement, hasPms,
   isManager, isAdmin, salesGroups, pathname, onNav,
 }: NavContentProps) {
   return (
@@ -296,6 +300,15 @@ function NavContent({
           label="Marketing"
           color="bg-[#007AFF]"
           groups={marketingGroups}
+          pathname={pathname}
+          onNav={onNav}
+        />
+      )}
+      {hasAiVisibility && !hasMarketing && (
+        <ModuleSection
+          label="Marketing"
+          color="bg-[#007AFF]"
+          groups={aiVisibilityGroups}
           pathname={pathname}
           onNav={onNav}
         />
@@ -416,6 +429,7 @@ export function Sidebar({
   salesRole,
   hasSales,
   hasMarketing,
+  hasAiVisibility,
   hasWarehouse,
   hasAdvocacy,
   hasMsSocial,
@@ -441,6 +455,7 @@ export function Sidebar({
     : hasAdvocacy ? '/advocacy'
     : hasAccountPursuit ? '/account-pursuit'
     : hasEngagement ? '/engagement'
+    : hasAiVisibility ? '/ai-visibility'
     : '/warehouse'
 
   async function handleLogout() {
@@ -453,7 +468,7 @@ export function Sidebar({
   }
 
   const navProps: NavContentProps = {
-    hasSales, hasMarketing, hasWarehouse, hasAdvocacy, hasMsSocial, hasAccountPursuit, hasEngagement, hasPms,
+    hasSales, hasMarketing, hasAiVisibility, hasWarehouse, hasAdvocacy, hasMsSocial, hasAccountPursuit, hasEngagement, hasPms,
     salesGroups, pathname,
     isManager: salesRole === 'manager',
     isAdmin: salesRole === 'admin',

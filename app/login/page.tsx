@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { hasAiVisibility } from '@/lib/ai-visibility/access'
 import { createClient } from '@/lib/supabase/client'
 import { track } from '@/lib/activity-app'
 import { Eye, EyeOff, Loader2, CheckCircle } from 'lucide-react'
@@ -63,6 +64,8 @@ export default function LoginPage() {
       router.push('/account-pursuit')
     } else if (profile.has_engagement) {
       router.push('/engagement')
+    } else if (await hasAiVisibility(supabase, data.user.id)) {
+      router.push('/ai-visibility')
     } else if (profile.has_pms) {
       router.push('/pms')
     } else {

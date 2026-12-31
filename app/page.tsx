@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { hasAiVisibility } from '@/lib/ai-visibility/access'
 import { createClient } from '@/lib/supabase/server'
 
 export default async function RootPage() {
@@ -25,6 +26,7 @@ export default async function RootPage() {
   if (profile.has_ms_social) redirect('/ms-social')
   if (profile.has_account_pursuit) redirect('/account-pursuit')
   if (profile.has_engagement) redirect('/engagement')
+  if (await hasAiVisibility(supabase, user.id)) redirect('/ai-visibility')
   if (profile.has_pms) redirect('/pms')
 
   redirect('/login')

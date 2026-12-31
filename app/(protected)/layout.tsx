@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { hasAiVisibility } from '@/lib/ai-visibility/access'
 import { createClient } from '@/lib/supabase/server'
 import { ActivityBeacon } from '@/components/ActivityBeacon'
 import { Sidebar } from '@/components/layout/Sidebar'
@@ -35,6 +36,8 @@ export default async function ProtectedLayout({ children }: { children: React.Re
       .map(p => p.module)
   }
 
+  const aiVisibilityOnly = !profile.has_marketing && await hasAiVisibility(supabase, user.id)
+
   return (
     <div className="flex min-h-screen bg-[#F5F5F7]">
       <ActivityBeacon />
@@ -43,6 +46,7 @@ export default async function ProtectedLayout({ children }: { children: React.Re
         salesRole={profile.role}
         hasSales={profile.has_sales}
         hasMarketing={profile.has_marketing}
+        hasAiVisibility={aiVisibilityOnly}
         hasWarehouse={profile.has_warehouse ?? false}
         hasAdvocacy={profile.has_advocacy ?? false}
         hasMsSocial={profile.has_ms_social ?? false}
