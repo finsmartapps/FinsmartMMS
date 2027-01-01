@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'
 const MAX_SITEMAPS = 40
-const MAX_URLS = 8000
+const MAX_URLS = 20_000
 
 export const AI_BOTS: { name: string; ua: string }[] = [
   { name: 'GPTBot', ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)' },
@@ -44,59 +44,70 @@ export function parseSitemap(xml: string): { sitemaps: string[]; urls: { loc: st
   return { sitemaps, urls }
 }
 
-async function readSitemaps(domain: string): Promise<{ urls: Map<string, string | null>; read: number; note: string }> {
+async function readSitemaps(domain: string): Promise<{ urls: Map<string, string | null>; read: number; complete: boolean; note: string }> {
   const base = `https://${domain}`
   const robots = await get(`${base}/robots.txt`)
   const queue = [...robots.body.matchAll(/^\s*sitemap:\s*(\S+)/gim)].map(m => m[1])
   if (queue.length === 0) queue.push(`${base}/sitemap_index.xml`, `${base}/sitemap.xml`, `${base}/wp-sitemap.xml`)
   const seen = new Set<string>()
   const urls = new Map<string, string | null>()
-  let read = 0
+  let read = 0, failed = 0
   while (queue.length && read < MAX_SITEMAPS && urls.size < MAX_URLS) {
     const sm = queue.shift()!
     if (seen.has(sm)) continue
     seen.add(sm)
     const r = await get(sm)
-    if (r.status !== 200 || !/<(urlset|sitemapindex)/i.test(r.body)) continue
+    if (r.status !== 200 || !/<(urlset|sitemapindex)/i.test(r.body)) { failed++; continue }
     read++
     const p = parseSitemap(r.body)
     queue.push(...p.sitemaps.filter(s => !/image|video/i.test(s)))
     for (const u of p.urls) if (urls.size < MAX_URLS) urls.set(u.loc, u.lastmod)
   }
-  return { urls, read, note: read === 0 ? 'No readable sitemap (blocked or missing).' : '' }
+  // Only a full read can prove that a page is gone.
+  const complete = failed === 0 && queue.length === 0 && urls.size < MAX_URLS
+  return { urls, read, complete, note: read === 0 ? 'No readable sitemap (blocked or missing).' : '' }
 }
 
 export async function sitemapStep(db: SupabaseClient, brand: { id: string; domain: string; sitemap_baselined: boolean }) {
-  const { urls, read, note } = await readSitemaps(brand.domain)
+  const { urls, read, complete, note } = await readSitemaps(brand.domain)
   if (read === 0) return { brand: brand.domain, read, note }
 
   const now = new Date().toISOString()
-  const existing = new Map<string, { lastmod: string | null; removed_at: string | null }>()
+  const existing = new Map<string, { lastmod: string | null; changed_at: string | null; removed_at: string | null }>()
   for (let from = 0; ; from += 1000) {
-    const { data } = await db.from('aiv_pages').select('url, lastmod, removed_at').eq('brand_id', brand.id).range(from, from + 999)
-    for (const r of data ?? []) existing.set(r.url, { lastmod: r.lastmod, removed_at: r.removed_at })
-    if (!data || data.length < 1000) break
+    // Stop on an error: a missed block would make known pages look new.
+    const { data, error } = await db.from('aiv_pages').select('url, lastmod, changed_at, removed_at').eq('brand_id', brand.id).order('id').range(from, from + 999)
+    if (error) throw new Error(`Could not read saved pages: ${error.message}`)
+    for (const r of data) existing.set(r.url, { lastmod: r.lastmod, changed_at: r.changed_at, removed_at: r.removed_at })
+    if (data.length < 1000) break
   }
 
-  const rows: Record<string, unknown>[] = []
+  // New and known pages are saved separately: in one bulk upsert every row gets the same columns,
+  // so a known page without first_seen would be sent as null and the whole batch rejected.
+  const fresh: Record<string, unknown>[] = []
+  const known: Record<string, unknown>[] = []
   let added = 0, changed = 0
   for (const [url, lastmod] of urls) {
     const old = existing.get(url)
     if (!old) {
       added++
-      rows.push({ brand_id: brand.id, url, lastmod, first_seen: now, last_seen: now, baseline: !brand.sitemap_baselined })
+      fresh.push({ brand_id: brand.id, url, lastmod, first_seen: now, last_seen: now, baseline: !brand.sitemap_baselined })
     } else {
       const isChanged = !!lastmod && !!old.lastmod && lastmod !== old.lastmod
       if (isChanged) changed++
-      rows.push({ brand_id: brand.id, url, lastmod, last_seen: now, removed_at: null, ...(isChanged ? { changed_at: now } : {}) })
+      known.push({ brand_id: brand.id, url, lastmod, last_seen: now, removed_at: null, changed_at: isChanged ? now : old.changed_at })
     }
   }
-  for (let i = 0; i < rows.length; i += 500) {
-    await db.from('aiv_pages').upsert(rows.slice(i, i + 500), { onConflict: 'brand_id,url' })
+  for (const [rows, ignoreDuplicates] of [[fresh, true], [known, false]] as const) {
+    for (let i = 0; i < rows.length; i += 500) {
+      const { error } = await db.from('aiv_pages').upsert(rows.slice(i, i + 500), { onConflict: 'brand_id,url', ignoreDuplicates })
+      if (error) throw new Error(`Could not save pages: ${error.message}`)
+    }
   }
-  const gone = [...existing.entries()].filter(([u, v]) => !urls.has(u) && !v.removed_at).map(([u]) => u)
-  for (let i = 0; i < gone.length; i += 200) {
-    await db.from('aiv_pages').update({ removed_at: now }).eq('brand_id', brand.id).in('url', gone.slice(i, i + 200))
+  const gone = !complete ? [] : [...existing.entries()].filter(([u, v]) => !urls.has(u) && !v.removed_at).map(([u]) => u)
+  for (let i = 0; i < gone.length; i += 50) {
+    const { error } = await db.from('aiv_pages').update({ removed_at: now }).eq('brand_id', brand.id).in('url', gone.slice(i, i + 50))
+    if (error) throw new Error(`Could not mark removed pages: ${error.message}`)
   }
   await db.from('aiv_brands').update({ sites_checked_at: now, sitemap_baselined: true }).eq('id', brand.id)
   return { brand: brand.domain, read, urls: urls.size, added: brand.sitemap_baselined ? added : 0, baseline: !brand.sitemap_baselined, changed, removed: gone.length }

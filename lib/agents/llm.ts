@@ -6,17 +6,17 @@
 type Provider = {
   name: string
   model: string
-  call: (system: string, user: string, temperature: number) => Promise<string>
+  call: (system: string, user: string, temperature: number, timeoutMs?: number) => Promise<string>
 }
 
 const TIMEOUT_MS = 15_000
 
-async function postJson(url: string, headers: Record<string, string>, body: unknown): Promise<unknown> {
+async function postJson(url: string, headers: Record<string, string>, body: unknown, timeoutMs = TIMEOUT_MS): Promise<unknown> {
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...headers },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   })
   if (!res.ok) {
     const detail = (await res.text().catch(() => '')).slice(0, 200)
@@ -36,7 +36,7 @@ function geminiProviders(): Provider[] {
     .split(',').map(s => s.trim()).filter(Boolean)
   return models.map(model => ({
     name: 'gemini', model,
-    call: async (system, user, temperature) => {
+    call: async (system, user, temperature, timeoutMs) => {
       const d = await postJson(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
         { 'x-goog-api-key': key },
@@ -45,6 +45,7 @@ function geminiProviders(): Provider[] {
           contents: [{ role: 'user', parts: [{ text: user }] }],
           generationConfig: { temperature, responseMimeType: 'application/json' },
         },
+        timeoutMs,
       ) as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
       return (d.candidates?.[0]?.content?.parts ?? []).map(p => p.text ?? '').join('')
     },
@@ -60,7 +61,7 @@ function buildProviders(): Provider[] {
       const key = process.env.GROQ_API_KEY!
       return {
         name: 'groq', model,
-        call: async (system, user, temperature) => {
+        call: async (system, user, temperature, timeoutMs) => {
           const d = await postJson(
             'https://api.groq.com/openai/v1/chat/completions',
             { authorization: `Bearer ${key}` },
@@ -69,6 +70,7 @@ function buildProviders(): Provider[] {
               response_format: { type: 'json_object' },
               messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
             },
+            timeoutMs,
           ) as { choices?: { message?: { content?: string } }[] }
           return d.choices?.[0]?.message?.content ?? ''
         },
@@ -80,7 +82,7 @@ function buildProviders(): Provider[] {
       const key = process.env.OPENROUTER_API_KEY!
       return {
         name: 'openrouter', model,
-        call: async (system, user, temperature) => {
+        call: async (system, user, temperature, timeoutMs) => {
           const d = await postJson(
             'https://openrouter.ai/api/v1/chat/completions',
             { authorization: `Bearer ${key}` },
@@ -88,6 +90,7 @@ function buildProviders(): Provider[] {
               model, temperature,
               messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
             },
+            timeoutMs,
           ) as { choices?: { message?: { content?: string } }[] }
           return d.choices?.[0]?.message?.content ?? ''
         },
@@ -122,6 +125,7 @@ export async function llmJson<T>(opts: {
   user: string
   temperature?: number
   only?: string // restrict to one provider family (still falls back across that family's models)
+  timeoutMs?: number // per call; the default suits user-facing requests, slow free models need more
 }): Promise<{ data: T; provider: string; model: string }> {
   const providers = buildProviders().filter(p => !opts.only || p.name === opts.only)
   if (providers.length === 0) {
@@ -130,7 +134,7 @@ export async function llmJson<T>(opts: {
   const failures: string[] = []
   for (const p of providers) {
     try {
-      const text = await p.call(opts.system, opts.user, opts.temperature ?? 0.9)
+      const text = await p.call(opts.system, opts.user, opts.temperature ?? 0.9, opts.timeoutMs)
       return { data: extractJson<T>(text), provider: p.name, model: p.model }
     } catch (e) {
       failures.push(`${p.name}: ${(e as Error).message}`)

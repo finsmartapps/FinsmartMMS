@@ -163,31 +163,49 @@ export default function AiVisibilityView() {
 // ── Overview ────────────────────────────────────────────────────────────────
 
 function Overview({ data }: { data: Data }) {
-  const { latest, prev, scores, prevScores, chart, others } = useMemo(() => {
+  // One model at a time: models know the brands very differently, so a blended score moves
+  // whenever a model is added, dropped or fails.
+  const engines = useMemo(() => [...new Set(data.answers.filter(a => a.status === 'ok').map(a => a.engine))].sort(), [data.answers])
+  const [picked, setPicked] = useState('gemini')
+  const engine = engines.includes(picked) ? picked : engines[0]
+  const { latest, prev, scores, prevScores, chart, others, okCount, errCount } = useMemo(() => {
     const brands = data.brands.filter(b => b.active)
-    const withAnswers = data.runs.filter(r => data.answers.some(a => a.run_id === r.id))
+    // Questions that name us are left out: every answer to them mentions us.
+    const ours = brands.filter(b => b.is_us).flatMap(b => [b.name, ...(b.aliases ?? [])]).map(s => s.toLowerCase())
+    const branded = new Set(data.questions.filter(q => ours.some(n => q.question.toLowerCase().includes(n))).map(q => q.id))
+    const answers = data.answers.filter(a => a.engine === engine && !branded.has(a.question_id))
+    const withAnswers = data.runs.filter(r => answers.some(a => a.run_id === r.id))
     const latest = withAnswers[0] ?? null
     const prev = withAnswers.find(r => r.status === 'done' && r.id !== latest?.id) ?? null
-    const ans = (id?: string) => data.answers.filter(a => a.run_id === id)
+    const ans = (id?: string) => answers.filter(a => a.run_id === id)
     return {
       latest, prev,
+      okCount: latest ? ans(latest.id).filter(a => a.status === 'ok').length : 0,
+      errCount: latest ? ans(latest.id).filter(a => a.status === 'error').length : 0,
       scores: latest ? scoreRun(ans(latest.id), brands) : [],
       prevScores: prev ? scoreRun(ans(prev.id), brands) : [],
-      chart: trend(withAnswers.filter(r => r.status === 'done'), data.answers, brands),
+      chart: trend(withAnswers.filter(r => r.status === 'done'), answers, brands),
       others: latest ? otherBrands(ans(latest.id), brands) : [],
     }
-  }, [data])
+  }, [data, engine])
 
   if (!latest) {
     return <div className={`${card} text-[13px] text-[#6E6E73]`}>No run yet. Click <b>Run now</b> to ask the AI models the {data.questions.filter(q => q.active).length} tracked questions, or wait for Monday&apos;s automatic run.</div>
   }
-  const okCount = data.answers.filter(a => a.run_id === latest.id && a.status === 'ok').length
-  const errCount = data.answers.filter(a => a.run_id === latest.id && a.status === 'error').length
 
   return (
     <div className="space-y-4">
+      {engines.length > 1 && (
+        <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[#6E6E73]">
+          AI model:
+          {engines.map(e => (
+            <button key={e} onClick={() => setPicked(e)}
+              className={`rounded-lg px-2.5 py-1 font-semibold border capitalize ${e === engine ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-[#3A3A3C] border-[#E5E5EA] hover:bg-[#F5F5F7]'}`}>{e}</button>
+          ))}
+        </div>
+      )}
       <p className="text-[12px] text-[#6E6E73]">
-        Latest run {fmtDate(latest.started_at)} {latest.status === 'running' && <span className="text-amber-600 font-semibold">(still running)</span>} · {okCount} answers from {latest.engines.join(', ')}
+        Latest run {fmtDate(latest.started_at)} {latest.status === 'running' && <span className="text-amber-600 font-semibold">(still running)</span>} · {okCount} answers from <span className="capitalize">{engine}</span>, leaving out questions that name us
         {errCount > 0 && <span className="text-rose-600"> · {errCount} failed</span>}
         {prev && <> · compared with {fmtDate(prev.started_at)}</>}
       </p>

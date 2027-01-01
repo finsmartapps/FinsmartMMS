@@ -6,7 +6,19 @@ import { llmJson, configuredEngines } from '@/lib/agents/llm'
 import { detectMentions, extractUrls, type BrandLite, type NamedBrand } from './detect'
 
 const RUN_EVERY_DAYS = 6
-const TIME_BUDGET_MS = 40_000
+// A call may start just before the budget ends, so budget + slowest engine must stay under the
+// route's 60 s limit (Gemini can try three models at 15 s each).
+const TIME_BUDGET_MS = 12_000
+const TIMEOUT_MS: Record<string, number> = { openrouter: 40_000 }
+// After this long, a rate-limited question is recorded as failed so one engine cannot stall the run.
+const RATE_LIMIT_GIVE_UP_MS = 30 * 60_000
+
+// Groq's model knows none of the tracked brands (0 mentions in 96 answers, Dec 2026), so it only
+// diluted the score. Override with AIV_ENGINES.
+function visibilityEngines(): string[] {
+  const wanted = (process.env.AIV_ENGINES || 'gemini,openrouter').split(',').map(s => s.trim())
+  return configuredEngines().filter(e => wanted.includes(e))
+}
 
 const SYSTEM = `You are an AI assistant answering a question from a business owner in the United States.
 Answer the way you normally would for a real user: helpful, specific, and honest. If companies or
@@ -23,8 +35,8 @@ export async function currentRun(db: SupabaseClient, opts: { force?: boolean } =
   if (last && last.status === 'running') return last
   const ageDays = last ? (Date.now() - new Date(last.started_at).getTime()) / 86_400_000 : Infinity
   if (!opts.force && ageDays < RUN_EVERY_DAYS) return null
-  const engines = configuredEngines()
-  if (engines.length === 0) throw new Error('No free AI key set (GEMINI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY).')
+  const engines = visibilityEngines()
+  if (engines.length === 0) throw new Error('No free AI key set for AI Visibility (GEMINI_API_KEY / OPENROUTER_API_KEY, see AIV_ENGINES).')
   const { data: run, error } = await db.from('aiv_runs').insert({ engines }).select('*').single()
   if (error) throw new Error(error.message)
   return run
@@ -52,7 +64,7 @@ export async function askStep(db: SupabaseClient, opts: { force?: boolean } = {}
     const row: Record<string, unknown> = { run_id: run.id, question_id: p.question_id, engine: p.engine }
     try {
       const { data, model } = await llmJson<{ answer?: string; brands?: NamedBrand[]; sources?: string[] }>({
-        system: SYSTEM, user: p.question, temperature: 0.4, only: p.engine,
+        system: SYSTEM, user: p.question, temperature: 0.4, only: p.engine, timeoutMs: TIMEOUT_MS[p.engine],
       })
       const answer = String(data.answer ?? '').slice(0, 8000)
       const named = (Array.isArray(data.brands) ? data.brands : [])
@@ -67,7 +79,8 @@ export async function askStep(db: SupabaseClient, opts: { force?: boolean } = {}
     } catch (e) {
       const msg = (e as Error).message
       // Free-tier rate limit: leave this pair pending and stop; the next call picks it up.
-      if (/HTTP 429/.test(msg) && !/HTTP (?!429)\d{3}/.test(msg)) {
+      const runAge = Date.now() - new Date(run.started_at).getTime()
+      if (runAge < RATE_LIMIT_GIVE_UP_MS && /HTTP 429/.test(msg) && !/HTTP (?!429)\d{3}/.test(msg)) {
         return { done: false, run_id: run.id, answered, remaining: pending.length - answered, note: 'rate limited, will continue' }
       }
       Object.assign(row, { status: 'error', error: msg.slice(0, 500) })
