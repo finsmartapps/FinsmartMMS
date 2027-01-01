@@ -71,7 +71,8 @@ export async function gscStep(db: SupabaseClient) {
   const [pagesNow, pagesPrev, queries] = await Promise.all([
     query(token, { ...cur, dimensions: ['page'], rowLimit: 1000 }),
     query(token, { ...prev, dimensions: ['page'], rowLimit: 1000 }),
-    query(token, { ...cur, dimensions: ['query', 'page'], rowLimit: 5000 }),
+    // Zero-click rows come back in alphabetical order, so a low cap drops "how/what/which" questions.
+    query(token, { ...cur, dimensions: ['query', 'page'], rowLimit: 25000 }),
   ])
 
   const prevMap = new Map(pagesPrev.map(r => [r.keys[0], r]))

@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts'
 import { createClient } from '@/lib/supabase/client'
-import { scoreRun, trend, otherBrands, isManualRun, MANUAL_ENGINE, type RunLite, type AnswerLite, type BrandRow } from '@/lib/ai-visibility/metrics'
+import { scoreRun, trend, otherBrands, isManualRun, MANUAL_ENGINES, type RunLite, type AnswerLite, type BrandRow } from '@/lib/ai-visibility/metrics'
 
 type Brand = BrandRow & { aliases: string[]; exclude: string[]; track_site: boolean; active: boolean; sites_checked_at: string | null }
 type Question = { id: string; question: string; topic: string; source: string; active: boolean; created_at: string }
@@ -37,7 +37,7 @@ type TabKey = typeof TABS[number]['key']
 const COLORS = ['#e53935', '#0d9488', '#7c3aed', '#d97706', '#0284c7', '#db2777', '#64748b']
 const card = 'bg-white border border-[#E5E5EA] rounded-2xl p-4'
 const h2 = 'text-[11px] font-bold text-[#1D1D1F] uppercase tracking-wider'
-const ENGINE_NAMES: Record<string, string> = { gemini: 'Gemini', openrouter: 'OpenRouter', groq: 'Groq', chatgpt: 'ChatGPT' }
+const ENGINE_NAMES: Record<string, string> = { gemini: 'Gemini', openrouter: 'OpenRouter', groq: 'Groq', chatgpt: 'ChatGPT', 'gemini-web': 'Gemini live' }
 const engineName = (e: string) => ENGINE_NAMES[e] ?? e
 // Groq is no longer asked: its model does not know any tracked company.
 const HIDDEN_ENGINES = ['groq']
@@ -265,8 +265,8 @@ function Overview({ data }: { data: Data }) {
           </ul>
         </div>
       </div>
-      <p className="text-[11px] text-[#AEAEB2]">{engine === MANUAL_ENGINE
-        ? 'ChatGPT is checked by hand with memory off. It searches the web, and only a few questions are asked, so do not compare this score with the other models.'
+      <p className="text-[11px] text-[#AEAEB2]">{MANUAL_ENGINES.includes(engine)
+        ? `${engineName(engine)} is checked by hand in a temporary chat. It searches the web, and only a few questions are asked, so do not compare this score with the other models.`
         : 'Free AI models answer from what they learned in training, not a live web search, so this measures how well-known each brand is to AI. Treat moves of a few points as noise.'}</p>
     </div>
   )
@@ -315,8 +315,8 @@ function Questions({ data, reload }: { data: Data; reload: () => Promise<void> }
             {data.questions.map(q => {
               // Weekly answers from the latest run, plus the newest hand-checked one (answers are newest first).
               const weekly = data.answers.filter(a => a.run_id === latest?.id && a.question_id === q.id && !HIDDEN_ENGINES.includes(a.engine))
-              const manual = data.answers.find(a => manualRuns.has(a.run_id) && a.question_id === q.id)
-              const ans = [...weekly.sort((x, y) => x.engine.localeCompare(y.engine)), ...(manual ? [manual] : [])]
+              const manual = MANUAL_ENGINES.flatMap(e => data.answers.find(a => a.engine === e && manualRuns.has(a.run_id) && a.question_id === q.id) ?? [])
+              const ans = [...weekly.sort((x, y) => x.engine.localeCompare(y.engine)), ...manual]
               return (
                 <QuestionRow key={q.id} q={q} ans={ans} brands={brands} open={open === q.id}
                   onOpen={() => setOpen(open === q.id ? null : q.id)} onToggle={() => toggle(q)} />
