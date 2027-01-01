@@ -1,6 +1,11 @@
 // Pure scoring for the AI Visibility page. Unit-testable, no I/O.
 
 export type RunLite = { id: string; started_at: string; finished_at: string | null; status: string; engines: string[] }
+// ChatGPT has no free API, so its answers are checked by hand and saved as their own run.
+// The weekly schedule and "latest weekly run" must skip those runs.
+export const MANUAL_ENGINE = 'chatgpt'
+export const isManualRun = (r: { engines: string[] }) => r.engines.includes(MANUAL_ENGINE)
+
 export type AnswerLite = {
   run_id: string
   question_id: string

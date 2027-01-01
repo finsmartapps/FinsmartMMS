@@ -3,6 +3,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { llmJson, configuredEngines } from '@/lib/agents/llm'
+import { MANUAL_ENGINE } from './metrics'
 import { detectMentions, extractUrls, type BrandLite, type NamedBrand } from './detect'
 
 const RUN_EVERY_DAYS = 6
@@ -31,7 +32,7 @@ Reply as JSON only:
 type Pair = { question_id: string; question: string; engine: string }
 
 export async function currentRun(db: SupabaseClient, opts: { force?: boolean } = {}) {
-  const { data: last } = await db.from('aiv_runs').select('*').order('started_at', { ascending: false }).limit(1).maybeSingle()
+  const { data: last } = await db.from('aiv_runs').select('*').not('engines', 'cs', `{${MANUAL_ENGINE}}`).order('started_at', { ascending: false }).limit(1).maybeSingle()
   if (last && last.status === 'running') return last
   const ageDays = last ? (Date.now() - new Date(last.started_at).getTime()) / 86_400_000 : Infinity
   if (!opts.force && ageDays < RUN_EVERY_DAYS) return null

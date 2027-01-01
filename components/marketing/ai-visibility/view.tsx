@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts'
 import { createClient } from '@/lib/supabase/client'
-import { scoreRun, trend, otherBrands, type RunLite, type AnswerLite, type BrandRow } from '@/lib/ai-visibility/metrics'
+import { scoreRun, trend, otherBrands, isManualRun, MANUAL_ENGINE, type RunLite, type AnswerLite, type BrandRow } from '@/lib/ai-visibility/metrics'
 
 type Brand = BrandRow & { aliases: string[]; exclude: string[]; track_site: boolean; active: boolean; sites_checked_at: string | null }
 type Question = { id: string; question: string; topic: string; source: string; active: boolean; created_at: string }
@@ -37,6 +37,10 @@ type TabKey = typeof TABS[number]['key']
 const COLORS = ['#e53935', '#0d9488', '#7c3aed', '#d97706', '#0284c7', '#db2777', '#64748b']
 const card = 'bg-white border border-[#E5E5EA] rounded-2xl p-4'
 const h2 = 'text-[11px] font-bold text-[#1D1D1F] uppercase tracking-wider'
+const ENGINE_NAMES: Record<string, string> = { gemini: 'Gemini', openrouter: 'OpenRouter', groq: 'Groq', chatgpt: 'ChatGPT' }
+const engineName = (e: string) => ENGINE_NAMES[e] ?? e
+// Groq is no longer asked: its model does not know any tracked company.
+const HIDDEN_ENGINES = ['groq']
 const pct = (n: number) => `${Math.round(n * 100)}%`
 const fmtDate = (s: string | null) => (s ? new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '-')
 const shortUrl = (u: string) => { try { const x = new URL(u); return x.pathname === '/' ? x.hostname : x.pathname } catch { return u } }
@@ -200,12 +204,12 @@ function Overview({ data }: { data: Data }) {
           AI model:
           {engines.map(e => (
             <button key={e} onClick={() => setPicked(e)}
-              className={`rounded-lg px-2.5 py-1 font-semibold border capitalize ${e === engine ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-[#3A3A3C] border-[#E5E5EA] hover:bg-[#F5F5F7]'}`}>{e}</button>
+              className={`rounded-lg px-2.5 py-1 font-semibold border ${e === engine ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-[#3A3A3C] border-[#E5E5EA] hover:bg-[#F5F5F7]'}`}>{engineName(e)}</button>
           ))}
         </div>
       )}
       <p className="text-[12px] text-[#6E6E73]">
-        Latest run {fmtDate(latest.started_at)} {latest.status === 'running' && <span className="text-amber-600 font-semibold">(still running)</span>} · {okCount} answers from <span className="capitalize">{engine}</span>, leaving out questions that name us
+        Latest run {fmtDate(latest.started_at)} {latest.status === 'running' && <span className="text-amber-600 font-semibold">(still running)</span>} · {okCount} answers from {engineName(engine)}, leaving out questions that name us
         {errCount > 0 && <span className="text-rose-600"> · {errCount} failed</span>}
         {prev && <> · compared with {fmtDate(prev.started_at)}</>}
       </p>
@@ -261,7 +265,9 @@ function Overview({ data }: { data: Data }) {
           </ul>
         </div>
       </div>
-      <p className="text-[11px] text-[#AEAEB2]">Free AI models answer from what they learned in training, not a live web search, so this measures how well-known each brand is to AI. Treat moves of a few points as noise.</p>
+      <p className="text-[11px] text-[#AEAEB2]">{engine === MANUAL_ENGINE
+        ? 'ChatGPT is checked by hand with memory off. It searches the web, and only a few questions are asked, so do not compare this score with the other models.'
+        : 'Free AI models answer from what they learned in training, not a live web search, so this measures how well-known each brand is to AI. Treat moves of a few points as noise.'}</p>
     </div>
   )
 }
@@ -272,7 +278,8 @@ function Questions({ data, reload }: { data: Data; reload: () => Promise<void> }
   const [text, setText] = useState('')
   const [open, setOpen] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const latest = data.runs.find(r => data.answers.some(a => a.run_id === r.id))
+  const latest = data.runs.find(r => !isManualRun(r) && data.answers.some(a => a.run_id === r.id))
+  const manualRuns = new Set(data.runs.filter(isManualRun).map(r => r.id))
   const brands = data.brands.filter(b => b.active)
 
   async function add() {
@@ -306,7 +313,10 @@ function Questions({ data, reload }: { data: Data; reload: () => Promise<void> }
           </tr></thead>
           <tbody className="divide-y divide-[#F0F0F2]">
             {data.questions.map(q => {
-              const ans = data.answers.filter(a => a.run_id === latest?.id && a.question_id === q.id)
+              // Weekly answers from the latest run, plus the newest hand-checked one (answers are newest first).
+              const weekly = data.answers.filter(a => a.run_id === latest?.id && a.question_id === q.id && !HIDDEN_ENGINES.includes(a.engine))
+              const manual = data.answers.find(a => manualRuns.has(a.run_id) && a.question_id === q.id)
+              const ans = [...weekly.sort((x, y) => x.engine.localeCompare(y.engine)), ...(manual ? [manual] : [])]
               return (
                 <QuestionRow key={q.id} q={q} ans={ans} brands={brands} open={open === q.id}
                   onOpen={() => setOpen(open === q.id ? null : q.id)} onToggle={() => toggle(q)} />
@@ -315,19 +325,26 @@ function Questions({ data, reload }: { data: Data; reload: () => Promise<void> }
           </tbody>
         </table>
       </div>
-      <p className="text-[11px] text-[#AEAEB2]">Cell = rank in the AI&apos;s list in the latest run (&quot;named&quot; = in the text but not ranked). One cell per AI model, separated by /.</p>
+      <p className="text-[11px] text-[#AEAEB2]">The number is the company&apos;s place in the order the AI named companies. &quot;named&quot; = mentioned in the text only, a dash = not named. Gemini and OpenRouter are asked every Monday (failed answers are left out; open a question to see them). ChatGPT is checked by hand, so only some questions have it. Faded questions are not asked in the weekly run.</p>
     </div>
   )
 }
 
 function QuestionRow({ q, ans, brands, open, onOpen, onToggle }: { q: Question; ans: Answer[]; brands: Brand[]; open: boolean; onOpen: () => void; onToggle: () => void }) {
   const cell = (b: Brand) => {
-    if (ans.length === 0) return <span className="text-[#D1D1D6]">-</span>
-    return ans.map(a => {
-      if (a.status !== 'ok') return '!'
+    const ok = ans.filter(a => a.status === 'ok')
+    if (ok.length === 0) return <span className="text-[#D1D1D6]">-</span>
+    return ok.map(a => {
       const p = a.mentions?.[b.id]
-      return p === undefined ? '·' : p === 0 ? 'named' : `#${p}`
-    }).join(' / ')
+      return (
+        <div key={a.id} className="leading-5">
+          <span className="text-[10px] font-normal text-[#AEAEB2]">{engineName(a.engine)} </span>
+          <span className={p === undefined ? 'text-[#AEAEB2]' : b.is_us ? 'text-rose-600 font-bold' : 'text-[#1D1D1F] font-semibold'}>
+            {p === undefined ? '-' : p === 0 ? 'named' : `#${p}`}
+          </span>
+        </div>
+      )
+    })
   }
   return (
     <>
@@ -338,10 +355,7 @@ function QuestionRow({ q, ans, brands, open, onOpen, onToggle }: { q: Question; 
             <span>{q.question} <span className="text-[10px] text-[#AEAEB2]">{q.topic !== 'general' ? q.topic : ''}{q.source !== 'seed' && q.source !== 'manual' ? ` · from ${q.source}` : ''}</span></span>
           </button>
         </td>
-        {brands.map(b => {
-          const named = ans.some(a => a.mentions?.[b.id] !== undefined)
-          return <td key={b.id} className={`p-3 text-center whitespace-nowrap tabular-nums ${named ? (b.is_us ? 'text-rose-600 font-bold' : 'text-[#1D1D1F] font-semibold') : 'text-[#AEAEB2]'}`}>{cell(b)}</td>
-        })}
+        {brands.map(b => <td key={b.id} className="p-3 text-center whitespace-nowrap tabular-nums">{cell(b)}</td>)}
         <td className="p-3 text-right"><input type="checkbox" checked={q.active} onChange={onToggle} /></td>
       </tr>
       {open && (
@@ -349,7 +363,7 @@ function QuestionRow({ q, ans, brands, open, onOpen, onToggle }: { q: Question; 
           {ans.length === 0 && <p className="text-[12px] text-[#AEAEB2]">Not asked yet.</p>}
           {ans.map(a => (
             <div key={a.id} className="text-[12px]">
-              <p className="font-semibold text-[#3A3A3C]">{a.engine} <span className="font-normal text-[#AEAEB2]">{a.model}</span></p>
+              <p className="font-semibold text-[#3A3A3C]">{engineName(a.engine)} <span className="font-normal text-[#AEAEB2]">{a.model}</span></p>
               {a.status === 'error' ? <p className="text-rose-600">{a.error}</p> : (
                 <>
                   <p className="whitespace-pre-wrap text-[#3A3A3C] mt-1">{a.answer}</p>
